@@ -777,6 +777,53 @@ tbody tr:hover, tbody tr:focus-within { background: var(--c-primary-tint); }
 }
 .btn-shop.btn-placeholder { border-style: dashed; background: var(--c-surface-2); color: var(--c-muted); }
 .quick-list .btn-shop { margin-top: 6px; }
-.compare-table td.price .btn-shop { display: flex; width: max-content; max-width: 100%; margin: 8px 0 0 auto; }
+.compare-table td.price .btn-shop { display: flex; width: 100%; margin-top: 8px; padding: 6px 8px; font-size: 13px; }
+/* Wide tables (6 columns) were wider than their box and the price column was clipped by overflow:hidden.
+   Let headers wrap and keep a scroll fallback so nothing is ever cut off. */
+.compare-table thead th { white-space: normal; }
+.compare-wrap { overflow-x: auto; }
 .compare-cards .btn-shop { margin: 0 14px 12px 60px; }
 .quick-picks > .disclosure { margin: 0 0 12px; }
+
+/* Official data that a source does not list: shown as 「未列：…」 instead of a fake limitation. */
+.quick-missing strong { color: var(--c-muted); }
+
+/* Compact circuit tables (appliance posts and 套房用電怎麼算). Not .compare-table: no product buttons here. */
+.circuit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.circuit-table caption {
+  caption-side: top;
+  padding-bottom: 6px;
+  text-align: left;
+  font-weight: 700;
+  color: var(--c-heading);
+}
+.circuit-table th,
+.circuit-table td {
+  padding: 6px 8px;
+  border-top: 1px solid var(--c-line);
+  text-align: left;
+  vertical-align: top;
+}
+.circuit-table thead th { background: var(--c-th-bg); font-size: 13px; white-space: nowrap; }
+.circuit-table tbody th { font-weight: 600; }
+.circuit-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.circuit-table .over { color: var(--c-warn); font-weight: 700; }
+.circuit-note .circuit-table + p { margin-top: 8px; }
+
+/* Phones: keep rank-card buttons on one full-width row (they were squeezed into the 104px image column),
+   tighten the circuit tables, and show related cards as compact thumbnail rows. */
+@media (max-width: 41.99rem) {
+  .rank-side .rank-actions { grid-column: 1 / -1; margin: 0; }
+  .circuit-table { font-size: 13px; }
+  .circuit-table th, .circuit-table td { padding: 5px 6px; }
+  .related-cards .related-card { grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; }
+  .related-cards .related-card img { grid-row: 1 / 3; width: 112px; height: 100%; min-height: 72px; aspect-ratio: auto; }
+  .related-cards .related-card span { padding: 10px 12px 0; }
+  .related-cards .related-card strong { padding: 0 12px 10px; }
+  .related-cards .related-card:not(:has(strong)) span { padding-bottom: 10px; }
+}
