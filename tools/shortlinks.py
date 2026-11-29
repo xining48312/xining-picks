@@ -1,10 +1,15 @@
-"""List draft Shopee placeholders and fill them with verified affiliate links."""
+"""List draft Shopee placeholders and fill them with verified affiliate links.
+
+One product may have several placeholders (quick guide, table, mobile card, rank card) that share
+the same data-shopee-url and data-model. They are listed once and all filled with the same link.
+"""
 
 import argparse
 from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import fcntl
+import html
 from html.parser import HTMLParser
 from http.client import HTTPException
 import os
@@ -25,19 +30,22 @@ SHORT_URL = re.compile(r"https://s\.shopee\.tw/[A-Za-z0-9]+")
 NUMBER_PREFIX = re.compile(r"^\d+[.．、)]\s+")
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"
 BUTTON_END = re.compile(r"</\s*button\s*>", re.IGNORECASE)
+RANK_TAGS = {"section", "article"}  # rank cards: <section id="rank-N"> (template) or <article id="rank-N">
+
 
 
 @dataclass(frozen=True)
 class Placeholder:
+    """One product in a draft: every placeholder button that shares its product URL."""
+
     path: Path
     line: int
-    start: int
-    end: int
     rank: int
     model: str
     url: str
     shop: str
     item: str
+    spots: tuple  # (start, end, variant) per placeholder button; variant is "shop" or "primary"
 
     @property
     def source(self):
@@ -52,20 +60,22 @@ class DraftParser(HTMLParser):
         self.line_offsets = [0, *(m.end() for m in re.finditer("\n", source))]
         self.sections = []
         self.product_count = 0
+        self.first_seen = {}
         self.active = None
-        self.placeholders = []
+        self.found = []
         self.errors = []
         self.feed(source)
         self.close()
         if self.active is not None:
             self.error(self.active[0], "佔位按鈕缺少 </button>")
+        self.placeholders = self.group()
 
     def error(self, line, message):
         self.errors.append(f"{self.path}:{line} {message}")
 
     def handle_starttag(self, tag, attributes):
         attrs = {key: value or "" for key, value in attributes}
-        if tag == "section":
+        if tag in RANK_TAGS:
             rank = re.fullmatch(r"rank-([1-9][0-9]*)", attrs.get("id", ""))
             self.sections.append(int(rank[1]) if rank else None)
 
@@ -82,10 +92,12 @@ class DraftParser(HTMLParser):
         if "btn-placeholder" not in classes and "data-shopee-url" not in attrs:
             return
 
-        self.product_count += 1
         url = attrs.get("data-shopee-url", "").strip()
         model = attrs.get("data-model", "").strip()
         match = PRODUCT_URL.fullmatch(url)
+        if url not in self.first_seen:
+            self.product_count += 1
+            self.first_seen[url] = self.product_count
         if "btn-placeholder" not in classes or "disabled" not in attrs:
             self.error(line, "佔位按鈕需有 disabled 與 class btn-placeholder")
         elif not match:
@@ -93,24 +105,49 @@ class DraftParser(HTMLParser):
         elif not model or re.search(r"[\r\n〔〕<>]", model):
             self.error(line, "data-model 需填實際型號")
         else:
-            rank = next((number for number in reversed(self.sections) if number), self.product_count)
+            section = next((number for number in reversed(self.sections) if number), None)
             start = self.line_offsets[line - 1] + column
-            self.active = (line, start, rank, model, url, *match.groups())
+            variant = "shop" if "btn-shop" in classes else "primary"
+            self.active = (line, start, section, self.first_seen[url], variant, model, url, *match.groups())
 
     def handle_endtag(self, tag):
-        if tag == "section" and self.sections:
+        if tag in RANK_TAGS and self.sections:
             self.sections.pop()
         if tag == "button" and self.active is not None:
-            line, start, rank, model, url, shop, item = self.active
+            line, start, section, fallback, variant, model, url, shop, item = self.active
             end_line, column = self.getpos()
             close = BUTTON_END.match(self.source, self.line_offsets[end_line - 1] + column)
             if close:
-                self.placeholders.append(
-                    Placeholder(self.path, line, start, close.end(), rank, model, url, shop, item)
-                )
+                self.found.append({
+                    "line": line, "spot": (start, close.end(), variant), "section": section,
+                    "fallback": fallback, "model": model, "url": url, "shop": shop, "item": item,
+                })
             else:
                 self.error(line, "佔位按鈕缺少 </button>")
             self.active = None
+
+    def group(self):
+        """Merge placeholders that share a product URL; the rank comes from its rank-N section."""
+        products = {}
+        for found in self.found:
+            products.setdefault(found["url"], []).append(found)
+        placeholders = []
+        for url, spots in products.items():
+            first = spots[0]
+            models = sorted({spot["model"] for spot in spots})
+            sections = sorted({spot["section"] for spot in spots if spot["section"]})
+            if len(models) > 1:
+                self.error(first["line"], f"同一個商品網址的佔位按鈕型號不一致：{'、'.join(models)}")
+            elif len(sections) > 1:
+                ranks = "、".join(f"rank-{number}" for number in sections)
+                self.error(first["line"], f"同一個商品網址出現在不同款的逐款區：{ranks}")
+            else:
+                rank = sections[0] if sections else first["fallback"]
+                placeholders.append(Placeholder(
+                    self.path, first["line"], rank, first["model"], url, first["shop"], first["item"],
+                    tuple(spot["spot"] for spot in spots),
+                ))
+        return placeholders
 
 
 def read_drafts(paths):
@@ -216,19 +253,29 @@ def verify_links(placeholders, links):
     return codes
 
 
+def button_markup(link, model, variant):
+    if variant == "shop":
+        label = html.escape(f"到蝦皮看即時價格：{model}", quote=True)
+        return (
+            f'<a class="btn-shop" href="{link}" rel="sponsored nofollow noopener" '
+            f'target="_blank" aria-label="{label}">到蝦皮看即時價格</a>'
+        )
+    return (
+        f'<a class="btn-primary" href="{link}" rel="sponsored nofollow noopener" '
+        'target="_blank">到蝦皮看即時價格</a>'
+    )
+
+
 def replacements(originals, placeholders, links):
     edits = {}
     for item, link in zip(placeholders, links):
-        replacement = (
-            f'<a class="btn-primary" href="{link}" rel="sponsored nofollow noopener" '
-            'target="_blank">到蝦皮看即時價格</a>'
-        )
-        edits.setdefault(item.path, []).append((item.start, item.end, replacement))
+        for start, end, variant in item.spots:
+            edits.setdefault(item.path, []).append((start, end, button_markup(link, item.model, variant)))
 
     updated = {}
     for path, changes in edits.items():
         source = originals[path].decode("utf-8")
-        for start, end, replacement in reversed(changes):
+        for start, end, replacement in sorted(changes, reverse=True):
             source = source[:start] + replacement + source[end:]
         updated[path] = source.encode("utf-8")
     return updated

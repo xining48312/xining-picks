@@ -16,7 +16,32 @@ MODIFIED = "2026-11-28"
 COVER = "images/cover.jpg"
 SOCIAL_IMAGE = "images/social.jpg"
 OG_IMAGE = f'<meta property="og:image" content="{precheck.SITE}{SOCIAL_IMAGE}">'
-GOOD_LINK = '<a href="https://s.shopee.tw/Example" rel="sponsored nofollow noopener">價格</a>'
+SHORT = "https://s.shopee.tw/Example"
+OTHER = "https://s.shopee.tw/Other1"
+GOOD_LINK = f'<a href="{SHORT}" rel="sponsored nofollow noopener">價格</a>'
+
+
+def shop_link(url):
+    return f'<a class="btn-shop" href="{url}" rel="sponsored nofollow noopener">價格</a>'
+
+
+def products(quick=SHORT, table=SHORT, cards=SHORT, rank=SHORT, *, regions=("quick", "table", "cards")):
+    """One product placed in the quick list, table, mobile cards and its rank card."""
+    parts = {
+        "quick": f'<ol class="quick-list"><li><a href="#rank-1">型號</a>{shop_link(quick) if quick else ""}</li></ol>',
+        "table": (
+            '<table class="compare-table"><thead><tr><th>商品</th></tr></thead><tbody><tr>'
+            f'<th><a href="#rank-1">型號</a></th><td><img src="x.jpg">{shop_link(table) if table else ""}</td>'
+            "</tr></tbody></table>"
+        ),
+        "cards": f'<ul class="compare-cards"><li><a href="#rank-1">型號</a>{shop_link(cards) if cards else ""}</li></ul>',
+    }
+    blocks = [parts[name] for name in regions]
+    blocks.append(f'<article class="rank-card" id="rank-1"><div class="rank-actions">{GOOD_LINK.replace(SHORT, rank)}</div></article>')
+    return "\n".join(blocks)
+
+
+PRODUCTS = products()
 
 
 class PrecheckTest(unittest.TestCase):
@@ -33,7 +58,7 @@ class PrecheckTest(unittest.TestCase):
 </script>
 <figure class="article-cover"><img src="../{COVER}"></figure>
 <p>更新日 <time datetime="{MODIFIED}">{MODIFIED}</time></p>
-{GOOD_LINK}
+{PRODUCTS}
 """
         self.write(POST, self.article)
         self.write("tools/precheck-allow.txt", "s.shopee.tw\nschema.org\ngov.tw\nxining48312.github.io\n")
@@ -117,6 +142,37 @@ class PrecheckTest(unittest.TestCase):
             with self.subTest(markup=markup):
                 self.change_article(GOOD_LINK, markup)
                 self.assert_rejected(message)
+
+    def test_shop_link_must_match_rank_card_in_every_placement(self):
+        for region, label in (("quick", "快速結論"), ("table", "對照表"), ("cards", "手機卡片")):
+            with self.subTest(region=region):
+                self.change_article(PRODUCTS, products(**{region: OTHER}))
+                self.assert_rejected(f"{label}第 1 款短連結 {OTHER} 與逐款卡片")
+
+    def test_missing_button_or_section_is_rejected(self):
+        self.change_article(PRODUCTS, products(table=None))
+        self.assert_rejected("對照表第 1 款應有 1 個蝦皮短連結，找到 0 個")
+        self.change_article(PRODUCTS, products(regions=("quick", "table")))
+        self.assert_rejected("缺少手機卡片")
+
+    def test_missing_all_product_buttons_is_rejected(self):
+        without_buttons = PRODUCTS.replace(shop_link(SHORT), "").replace(GOOD_LINK, "")
+        self.change_article(PRODUCTS, without_buttons)
+        self.assert_rejected("逐款第 1 款應有 1 個蝦皮短連結，找到 0 個")
+
+    def test_repeated_identical_button_is_rejected(self):
+        duplicate = PRODUCTS.replace(shop_link(SHORT), shop_link(SHORT) * 2, 1)
+        self.change_article(PRODUCTS, duplicate)
+        self.assert_rejected("快速結論第 1 款應有 1 個蝦皮短連結，找到 2 個")
+
+    def test_short_link_outside_product_placements_is_rejected(self):
+        self.write(POST, self.article + f"<p>{shop_link(SHORT)}</p>")
+        self.assert_rejected(f"蝦皮短連結不在快速結論、對照表、手機卡片或逐款卡片內：{SHORT}")
+
+    def test_two_products_cannot_share_a_short_link(self):
+        second = products().replace("#rank-1", "#rank-2").replace('id="rank-1"', 'id="rank-2"')
+        self.change_article(PRODUCTS, products() + "\n" + second)
+        self.assert_rejected(f"第 1 款與第 2 款用了同一個蝦皮短連結 {SHORT}")
 
     def test_sitemap_post_with_noindex_is_rejected(self):
         self.write(POST, '<meta name="robots" content="nofollow, noindex">\n' + self.article)

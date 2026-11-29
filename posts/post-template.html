@@ -89,9 +89,13 @@
 <header class="article-hero"><a class="chip" href="../category/appliance.html">〔分類〕</a><h1>〔比較主題與選購問題〕</h1><p>〔導言：說明讀者的選購情境與本文比較範圍〕</p><div class="byline"><span class="avatar">同</span><div class="byline-meta"><span><a href="../about.html">同級之選編輯部</a></span><span>發布日 <time datetime="〔發布日期，YYYY-MM-DD〕">〔發布日期，YYYY-MM-DD〕</time></span><span class="byline-dates">更新日 <time datetime="〔更新日期，YYYY-MM-DD〕">〔更新日期，YYYY-MM-DD〕</time><span class="date-divider">　·　</span><span>價格查詢日 <time datetime="〔查詢日期〕">〔查詢日期〕</time></span></span></div></div></header>
 <div class="method-note"><b>本文怎麼整理</b><p>依品牌官網規格及標價逐款對照，順序為稿件編排。內容由 AI 協助整理，規格與價格依文中來源核對。<a href="../index.html#method">我們怎麼挑 →</a></p></div>
 <div class="article-layout"><article class="article-body"><section class="quick-picks" id="quick"><h2>快速結論：先排除不適合的款式</h2>
+  <!-- 分潤揭露放在快速結論最前面，必須在第一個蝦皮按鈕之前。 -->
+  <p class="disclosure">本站含蝦皮分潤連結，透過連結購買我可能獲得分潤，不影響你的價格</p>
   <ul class="quick-stats"><li>〔官網價格與查詢日〕</li><li>〔規格範圍〕</li><li>〔類型〕</li></ul>
   <p class="quick-note">編號為文章編排順序，非排名。</p>
   <!-- 「不適合」只寫可核對的限制；「別買錯」只寫型號或版本混淆。沒有依據時省略該行。庫存經查證且查詢日缺貨時，才加 class="quick-stock is-out" 的 span。 -->
+  <!-- 每款有 4 個蝦皮佔位按鈕：快速結論、對照表價格欄、手機卡片、逐款卡片。4 個的 data-shopee-url 與 data-model 必須完全相同；
+       tools/shortlinks.py list 會合併成一筆，fill 會用同一個短連結回填全部位置，tools/precheck.py 會核對四處一致。 -->
   <ol class="quick-list" role="list">
     <li>
       <span class="quick-fit">〔適合情境〕</span>
@@ -99,6 +103,7 @@
         <a href="#rank-1">〔品名或型號〕</a>
         <span class="quick-exclude"><strong>不適合</strong> 〔不適合誰〕</span>
         <span class="quick-risk"><strong>別買錯</strong> 〔容易買錯的版本〕</span>
+        <button disabled class="btn-placeholder btn-shop" data-shopee-url="https://shopee.tw/product/<shopid>/<itemid>" data-model="<型號>">連結準備中</button>
       </div>
     </li>
     <li>
@@ -107,6 +112,7 @@
         <a href="#rank-2">〔品名或型號〕</a>
         <span class="quick-exclude"><strong>不適合</strong> 〔不適合誰〕</span>
         <span class="quick-risk"><strong>別買錯</strong> 〔容易買錯的版本〕</span>
+        <button disabled class="btn-placeholder btn-shop" data-shopee-url="https://shopee.tw/product/<shopid>/<itemid>" data-model="<型號>">連結準備中</button>
       </div>
     </li>
   </ol>
@@ -115,7 +121,7 @@
 <section id="points" class="buying-points"><header class="section-head"><small class="eyebrow">BUYING GUIDE</small><h2 class="section-title">選購重點</h2></header><div class="point-list"><div class="point-item"><span class="step-num">01</span><h3>〔選購重點〕</h3><p>〔說明規格與使用情境的關係〕</p></div></div>
 <!-- 家電迴路段用 <div class="circuit-note" id="circuit">。 -->
 </section>
-<section id="overview" class="overview"><header class="section-head"><small class="eyebrow">AT A GLANCE</small><h2 class="section-title">款式總覽</h2></header><p class="disclosure">本站含蝦皮分潤連結，透過連結購買我可能獲得分潤，不影響你的價格</p>
+<section id="overview" class="overview"><header class="section-head"><small class="eyebrow">AT A GLANCE</small><h2 class="section-title">款式總覽</h2></header>
 <div class="compare-wrap">
 <table class="compare-table">
 <caption>查詢日 〔查詢日期〕・編號非排名・點型號看詳細</caption>
@@ -124,18 +130,18 @@
 <th scope="row" class="col-product"><div class="compare-product"><img class="table-thumb" src="../images/〔商品圖〕.jpg" alt="" width="40" height="40" loading="lazy" decoding="async"><div><span class="brand">〔品牌〕</span><a href="#rank-1">〔型號〕</a><span class="tag">〔類型〕</span></div></div></th>
 <td>〔功率或主要規格〕</td>
 <td><div class="compare-chips"><span class="tag">〔差異標示〕</span></div></td>
-<td class="price price-with-source">〔價格〕 <span class="price-source">〔價格來源〕（〔查詢日期〕 查詢）</span></td>
+<td class="price price-with-source">〔價格〕 <span class="price-source">〔價格來源〕（〔查詢日期〕 查詢）</span><button disabled class="btn-placeholder btn-shop" data-shopee-url="https://shopee.tw/product/<shopid>/<itemid>" data-model="<型號>">連結準備中</button></td>
 </tr>
 <tr>
 <th scope="row" class="col-product"><div class="compare-product"><img class="table-thumb" src="../images/〔商品圖〕.jpg" alt="" width="40" height="40" loading="lazy" decoding="async"><div><span class="brand">〔品牌〕</span><a href="#rank-2">〔型號〕</a><span class="tag">〔類型〕</span></div></div></th>
 <td>〔功率或主要規格〕</td>
 <td><div class="compare-chips"><span class="tag">〔差異標示〕</span></div></td>
-<td class="price price-with-source">〔價格〕 <span class="price-source">〔價格來源〕（〔查詢日期〕 查詢）</span></td>
+<td class="price price-with-source">〔價格〕 <span class="price-source">〔價格來源〕（〔查詢日期〕 查詢）</span><button disabled class="btn-placeholder btn-shop" data-shopee-url="https://shopee.tw/product/<shopid>/<itemid>" data-model="<型號>">連結準備中</button></td>
 </tr></tbody></table>
 <p class="cards-caption">查詢日 〔查詢日期〕・編號非排名・點型號看詳細</p>
 <ul class="compare-cards">
-<li><a href="#rank-1"><img src="../images/〔商品圖〕.jpg" alt="" width="36" height="36" loading="lazy" decoding="async"><span class="name">〔品牌〕 〔型號〕</span><span class="price price-with-source">〔價格〕 <span class="price-source">〔價格來源〕（〔查詢日期〕 查詢）</span></span><span class="specs">〔功率或主要規格〕 · 〔類型〕</span><span class="extra">〔差異標示〕</span></a></li>
-<li><a href="#rank-2"><img src="../images/〔商品圖〕.jpg" alt="" width="36" height="36" loading="lazy" decoding="async"><span class="name">〔品牌〕 〔型號〕</span><span class="price price-with-source">〔價格〕 <span class="price-source">〔價格來源〕（〔查詢日期〕 查詢）</span></span><span class="specs">〔功率或主要規格〕 · 〔類型〕</span><span class="extra">〔差異標示〕</span></a></li>
+<li><a href="#rank-1"><img src="../images/〔商品圖〕.jpg" alt="" width="36" height="36" loading="lazy" decoding="async"><span class="name">〔品牌〕 〔型號〕</span><span class="price price-with-source">〔價格〕 <span class="price-source">〔價格來源〕（〔查詢日期〕 查詢）</span></span><span class="specs">〔功率或主要規格〕 · 〔類型〕</span><span class="extra">〔差異標示〕</span></a><button disabled class="btn-placeholder btn-shop" data-shopee-url="https://shopee.tw/product/<shopid>/<itemid>" data-model="<型號>">連結準備中</button></li>
+<li><a href="#rank-2"><img src="../images/〔商品圖〕.jpg" alt="" width="36" height="36" loading="lazy" decoding="async"><span class="name">〔品牌〕 〔型號〕</span><span class="price price-with-source">〔價格〕 <span class="price-source">〔價格來源〕（〔查詢日期〕 查詢）</span></span><span class="specs">〔功率或主要規格〕 · 〔類型〕</span><span class="extra">〔差異標示〕</span></a><button disabled class="btn-placeholder btn-shop" data-shopee-url="https://shopee.tw/product/<shopid>/<itemid>" data-model="<型號>">連結準備中</button></li>
 </ul>
 <p class="shopee-price-note">蝦皮售價依賣場即時變動，以點進去的頁面為準。</p>
           <p class="table-footnotes">價格依各款標示來源，查詢日 〔查詢日期〕。售價會變，不能當成蝦皮售價。<br>「未列」＝該來源頁沒有標示，不代表沒有該功能。</p>

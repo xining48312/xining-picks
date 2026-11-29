@@ -43,6 +43,11 @@ ARTICLE_TYPES = {
     "Article", "BlogPosting", "LiveBlogPosting", "NewsArticle", "Report",
     "ScholarlyArticle", "SocialMediaPosting", "TechArticle",
 }
+# Each product's Shopee button appears in these places; all must use the rank card's short link.
+SHOP_REGIONS = {"quick-list": ("快速結論", "li"), "compare-table": ("對照表", "tr"), "compare-cards": ("手機卡片", "li")}
+RANK_ID = re.compile(r"rank-([1-9][0-9]*)")
+RANK_HREF = re.compile(r"#rank-([1-9][0-9]*)")
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 
 def domain_matches(host, domain):
@@ -184,6 +189,113 @@ class Page(HTMLParser):
             self.script_line = None
 
 
+def is_short_link(url):
+    try:
+        return (urlsplit(url.strip()).hostname or "").rstrip(".").lower() == SHORT_HOST
+    except ValueError:
+        return False
+
+
+class ShopLinks(HTMLParser):
+    """Collect Shopee short links per product in the quick list, table, cards and rank cards."""
+
+    def __init__(self, source):
+        super().__init__()
+        self.stack = []
+        self.rows = []
+        self.cards = {}
+        self.regions = set()
+        self.stray = []
+        self.feed(source)
+        self.close()
+
+    def handle_starttag(self, tag, attributes):
+        attrs = {key: value or "" for key, value in attributes}
+        line = self.getpos()[0]
+        region, rank, row = self.stack[-1][1:] if self.stack else (None, None, None)
+        for name in SHOP_REGIONS.keys() & set(attrs.get("class", "").split()):
+            region, rank, row = name, None, None
+            self.regions.add(name)
+        if match := RANK_ID.fullmatch(attrs.get("id", "").strip()):
+            region, rank, row = "rank", int(match[1]), None
+            self.cards.setdefault(rank, {"line": line, "links": []})
+        if region in SHOP_REGIONS and row is None and tag == SHOP_REGIONS[region][1]:
+            row = {"region": region, "line": line, "ranks": set(), "links": []}
+            self.rows.append(row)
+        if tag == "a":
+            href = attrs.get("href", "").strip()
+            if row is not None and (match := RANK_HREF.fullmatch(href)):
+                row["ranks"].add(int(match[1]))
+            if is_short_link(href):
+                if row is not None:
+                    row["links"].append((line, href))
+                elif region == "rank":
+                    self.cards[rank]["links"].append((line, href))
+                else:
+                    self.stray.append((line, href))
+        if tag not in VOID_TAGS:
+            self.stack.append((tag, region, rank, row))
+
+    def handle_endtag(self, tag):
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] == tag:
+                del self.stack[index:]
+                return
+
+
+def check_shop_links(source, report):
+    """Every product's short link must be identical in the quick list, table, cards and rank card."""
+    links = ShopLinks(source)
+    if not links.regions and not links.stray and not any(card["links"] for card in links.cards.values()) \
+            and not any(row["links"] for row in links.rows):
+        return
+    for line, url in links.stray:
+        report(line, f"蝦皮短連結不在快速結論、對照表、手機卡片或逐款卡片內：{url}")
+
+    expected = {}
+    for rank, card in sorted(links.cards.items()):
+        urls = [url for _, url in card["links"]]
+        if len(urls) != 1:
+            report(card["line"], f"逐款第 {rank} 款應有 1 個蝦皮短連結，找到 {len(urls)} 個")
+        if urls:
+            expected[rank] = urls[0]
+    owners = {}
+    for rank, url in expected.items():
+        if url in owners:
+            report(links.cards[rank]["line"], f"第 {owners[url]} 款與第 {rank} 款用了同一個蝦皮短連結 {url}")
+        owners.setdefault(url, rank)
+
+    for region, (label, _) in SHOP_REGIONS.items():
+        if region not in links.regions:
+            report(1, f"缺少{label}，無法核對各款蝦皮短連結")
+            continue
+        seen = {}
+        for row in links.rows:
+            if row["region"] != region or not (row["ranks"] or row["links"]):
+                continue
+            if len(row["ranks"]) != 1:
+                report(row["line"], f"{label}這一列找不到唯一的 #rank-N 型號連結")
+                continue
+            rank = next(iter(row["ranks"]))
+            if rank in seen:
+                report(row["line"], f"{label}第 {rank} 款重複出現（另見第 {seen[rank]} 行）")
+                continue
+            seen[rank] = row["line"]
+            urls = [url for _, url in row["links"]]
+            if len(urls) != 1:
+                report(row["line"], f"{label}第 {rank} 款應有 1 個蝦皮短連結，找到 {len(urls)} 個")
+            elif rank not in expected:
+                report(row["line"], f"{label}第 {rank} 款找不到對應的逐款卡片 #rank-{rank} 短連結")
+            elif urls[0] != expected[rank]:
+                report(
+                    row["line"],
+                    f"{label}第 {rank} 款短連結 {urls[0]} 與逐款卡片（第 {links.cards[rank]['line']} 行）"
+                    f"{expected[rank]} 不同",
+                )
+        for rank in sorted(expected.keys() - seen.keys()):
+            report(links.cards[rank]["line"], f"{label}缺少第 {rank} 款的蝦皮短連結")
+
+
 def json_nodes(value):
     yield value
     children = value.values() if isinstance(value, dict) else value
@@ -294,7 +406,7 @@ def check_image(src, path, line, name, report):
         report(line, f"{name} 缺少本地檔案：{src or '未填路徑'}")
 
 
-def check_page(path, page, published, sitemap_entry, allowed, errors):
+def check_page(path, page, published, sitemap_entry, allowed, errors, source=""):
     def report(line, reason):
         errors.append(f"{path}:{line} {reason}")
 
@@ -310,6 +422,7 @@ def check_page(path, page, published, sitemap_entry, allowed, errors):
     if not published:
         return
 
+    check_shop_links(source, report)
     for line in page.noindex:
         report(line, "已發布文章含 meta robots noindex")
     for line, reason in page.placeholders:
@@ -383,7 +496,8 @@ def check_release():
     published = []
     for path in sorted(sitemap.keys() | posts):
         try:
-            page = Page((ROOT / path).read_text(encoding="utf-8"))
+            source = (ROOT / path).read_text(encoding="utf-8")
+            page = Page(source)
         except (OSError, UnicodeError) as exc:
             if path in sitemap:
                 line = sitemap[path].get("loc", (sitemap[path]["line"], ""))[0]
@@ -397,7 +511,7 @@ def check_release():
         if is_published:
             published.append(path)
         if is_published or path in sitemap:
-            check_page(path, page, is_published, sitemap.get(path), allowed, errors)
+            check_page(path, page, is_published, sitemap.get(path), allowed, errors, source)
     return published, errors
 
 

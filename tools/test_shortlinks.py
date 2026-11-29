@@ -17,11 +17,15 @@ PRODUCT = "https://shopee.tw/product/123/456"
 LOCATION = f"{PRODUCT}?utm_source={shortlinks.AFFILIATE_ID}"
 
 
-def button(url, model):
+def button(url, model, extra_class=""):
     return (
-        f'<button disabled class="btn-placeholder" data-shopee-url="{url}" '
+        f'<button disabled class="btn-placeholder{extra_class}" data-shopee-url="{url}" '
         f'data-model="{model}">連結準備中</button>'
     )
+
+
+def shop_button(url, model):
+    return button(url, model, " btn-shop")
 
 
 class ShortlinksTest(unittest.TestCase):
@@ -137,6 +141,55 @@ class ShortlinksTest(unittest.TestCase):
             rf"^\n\| Model & 1 \| {FIRST} \| 使用者於 \d{{4}}-\d{{2}}-\d{{2}} 提供，原文照錄。"
             rf"用於 guide 第 3 款。HEAD 一次回 301，Location 含 123/456，分潤 ID {shortlinks.AFFILIATE_ID}，相符。 \|\n\Z",
         )
+
+    def write_placements(self, quick_model="Model &amp; 1"):
+        """Quick list, table and card placeholders before the rank card, as in the post template."""
+        placements = (
+            f"<ol><li>{shop_button(PRODUCT, quick_model)}</li></ol>\n"
+            f"<table><tr><td>{shop_button(PRODUCT, 'Model &amp; 1')}</td></tr></table>\n"
+            f"<ul><li>{shop_button(PRODUCT, 'Model &amp; 1')}</li></ul>\n"
+        )
+        self.original = placements + self.original
+        self.article.write_bytes(self.original.encode())
+
+    def test_list_merges_placements_of_one_product(self):
+        self.write_placements()
+        status, stdout, stderr = self.run_cli("list", str(self.article))
+        self.assertEqual(status, 0)
+        self.assertEqual(stdout.splitlines(), ["依序轉成短連結，貼回同順序", "```", PRODUCT, "```"])
+        self.assertEqual(stderr.splitlines(), [f"1｜Model & 1｜{PRODUCT}"])
+
+    def test_fill_replaces_every_placement_with_one_link(self):
+        self.write_placements()
+        self.head.return_value = (301, LOCATION)
+        status, stdout, stderr = self.fill()
+        self.assertEqual((status, stderr), (0, ""))
+        self.assertIn("回填完成 1 筆", stdout)
+        self.head.assert_called_once_with(FIRST)
+        filled = self.article.read_bytes().decode("utf-8")
+        shop_anchor = (
+            f'<a class="btn-shop" href="{FIRST}" rel="sponsored nofollow noopener" '
+            'target="_blank" aria-label="到蝦皮看即時價格：Model &amp; 1">到蝦皮看即時價格</a>'
+        )
+        self.assertEqual(filled.count(shop_anchor), 3)
+        self.assertIn(f'<section id="rank-3">\r\n  <a class="btn-primary" href="{FIRST}"', filled)
+        self.assertNotIn("btn-placeholder", filled)
+        rows = self.ledger.read_text(encoding="utf-8").removeprefix(self.ledger_start).splitlines()
+        self.assertEqual(len([row for row in rows if row]), 1)
+        self.assertIn("用於 guide 第 3 款", rows[-1])
+
+    def test_rank_card_can_be_an_article_element(self):
+        self.original = self.original.replace("<section", "<article").replace("</section>", "</article>")
+        self.write_placements()
+        self.head.return_value = (301, LOCATION)
+        status, _, stderr = self.fill()
+        self.assertEqual((status, stderr), (0, ""))
+        self.assertIn("用於 guide 第 3 款", self.ledger.read_text(encoding="utf-8"))
+
+    def test_same_product_url_with_different_models_is_rejected(self):
+        self.write_placements(quick_model="Other model")
+        self.assert_fill_error("同一個商品網址的佔位按鈕型號不一致")
+        self.head.assert_not_called()
 
     def test_dry_run_accepts_supported_location_formats(self):
         for path in ("/product/123/456", "/item-name-i.123.456", "/123/456"):
