@@ -2,8 +2,10 @@
 
 import argparse
 import base64
+from bisect import bisect_right
 from contextlib import contextmanager
 from datetime import date, datetime
+from decimal import Decimal
 from html.parser import HTMLParser
 import json
 import os
@@ -48,6 +50,26 @@ SHOP_REGIONS = {"quick-list": ("快速結論", "li"), "compare-table": ("對照�
 RANK_ID = re.compile(r"rank-([1-9][0-9]*)")
 RANK_HREF = re.compile(r"#rank-([1-9][0-9]*)")
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+# Pages that repeat facts from the posts they link to. Models there must still be in the linked post;
+# price and wattage ranges on post cards must equal the linked post's quick conclusion (.quick-picks).
+SUMMARY_PAGES = ("index.html", "category/*.html", "posts/taofang-yongdian.html")
+CARD_PAGES = ("index.html", "category/*.html")
+POST_FILE = re.compile(r"posts/[^/]+\.html")
+NO_TEXT_TAGS = {"head", "title", "script", "style", "template"}
+LINK_BLOCK_TAGS = {"a", "p", "dd", "li", "tr"}
+CARD_CLASS = re.compile(r"(?:^|-)card$")
+# A model runs over letters, digits and hyphens on both pages, so ABC123 is neither ABC123-PRO nor XABC123.
+MODEL_CHARS = "0-9A-Za-z-"
+# Unmarked models such as TAC-06HT; spans with class="model-code" are always models.
+MODEL_TOKEN = re.compile(rf"(?<![{MODEL_CHARS}])[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*(?![{MODEL_CHARS}])")
+# The whole number, decimals included, so NT$2,780–3,290.50 is not read as NT$2,780–3,290.
+NUMBER = r"\d(?:[\d,]*\d)?(?:\.\d+)?"
+# Hyphens, dashes, minus signs and tildes, half- or full-width.
+RANGE_TO = r"\s*(?:[-\u2010-\u2015\u2212\ufe63\uff0d~\uff5e\u301c]|至|到)\s*"
+RANGES = (
+    ("價格區間", re.compile(rf"NT\$\s*({NUMBER}){RANGE_TO}(?:NT\$\s*)?({NUMBER})")),
+    ("功率範圍", re.compile(rf"(?<![0-9A-Za-z.,])({NUMBER})\s*W?{RANGE_TO}({NUMBER})\s*W(?![A-Za-z])")),
+)
 
 
 def domain_matches(host, domain):
@@ -469,6 +491,236 @@ def check_page(path, page, published, sitemap_entry, allowed, errors, source="")
     check_dates(modified_fields, 1, report)
 
 
+def linked_post(href, page):
+    """The other post (posts/*.html) that href points to; links back to the same page do not count."""
+    try:
+        local = site_file(href.strip(), page)
+    except (OSError, ValueError):
+        return None
+    if local and local != page and local != "posts/post-template.html" and POST_FILE.fullmatch(local):
+        return local
+    return None
+
+
+class Element:
+    """A tag with its line, children (elements or (line, text) pieces) and the posts linked inside it."""
+
+    def __init__(self, tag, attrs, line, parent):
+        self.tag = tag
+        self.classes = attrs.get("class", "").split()
+        self.line = line
+        self.parent = parent
+        self.children = []
+        self.links = set()
+
+    def lineage(self):
+        node = self
+        while node is not None:
+            yield node
+            node = node.parent
+
+    def descendants(self):
+        for child in self.children:
+            if isinstance(child, Element):
+                yield child
+                yield from child.descendants()
+
+    def texts(self, skip=lambda element: False):
+        """(parent element, line, text) for visible text, without head, script or style."""
+        for child in self.children:
+            if not isinstance(child, Element):
+                yield (self, *child)
+            elif child.tag not in NO_TEXT_TAGS and not skip(child):
+                yield from child.texts(skip)
+
+    def text(self):
+        """Visible text with whitespace collapsed."""
+        return " ".join("".join(text for _, _, text in self.texts()).split())
+
+
+class Tree(HTMLParser):
+    def __init__(self, source, path):
+        super().__init__()
+        self.path = path
+        self.root = self.current = Element("", {}, 1, None)
+        self.feed(source)
+        self.close()
+
+    def handle_starttag(self, tag, attributes):
+        attrs = {key: value or "" for key, value in attributes}
+        element = Element(tag, attrs, self.getpos()[0], self.current)
+        self.current.children.append(element)
+        if tag == "a" and (post := linked_post(attrs.get("href", ""), self.path)):
+            for node in element.lineage():
+                node.links.add(post)
+        if tag not in VOID_TAGS:
+            self.current = element
+
+    def handle_endtag(self, tag):
+        for node in self.current.lineage():
+            if node.tag == tag:
+                self.current = node.parent
+                return
+
+    def handle_data(self, data):
+        self.current.children.append((self.getpos()[0], data))
+
+
+def find_ranges(pieces):
+    """NT$ price ranges and W ranges in text pieces, as (line, label, text, comparable key)."""
+    offsets, lines, parts, size = [], [], [], 0
+    for _, line, text in pieces:
+        offsets.append(size)
+        lines.append(line)
+        parts.append(text)
+        size += len(text) + 1
+    # A space at every tag boundary keeps numbers in neighbouring tags apart.
+    text = " ".join(parts)
+    found = []
+    for label, pattern in RANGES:
+        for match in pattern.finditer(text):
+            index = bisect_right(offsets, match.start()) - 1
+            line = lines[index] + text.count("\n", offsets[index], match.start())
+            key = (label, *(Decimal(number.replace(",", "")) for number in match.groups()))
+            found.append((match.start(), line, label, " ".join(match[0].split()), key))
+    return [item[1:] for item in sorted(found, key=lambda item: item[0])]
+
+
+class Article:
+    """Body text and quick-conclusion ranges of a post that a summary page links to."""
+
+    def __init__(self, path):
+        tree = Tree((ROOT / path).read_text(encoding="utf-8"), path)
+        main = next((node for node in tree.root.descendants() if node.tag == "main"), tree.root)
+        self.text = " ".join(text for _, _, text in main.texts())
+        quick = [node for node in tree.root.descendants() if "quick-picks" in node.classes]
+        self.has_quick = bool(quick)
+        self.ranges = [found for node in quick for found in find_ranges(node.texts())]
+        self.keys = {key for *_, key in self.ranges}
+
+    def mentions(self, model):
+        return re.search(rf"(?<![{MODEL_CHARS}]){re.escape(model)}(?![{MODEL_CHARS}])", self.text) is not None
+
+
+def looks_like_model(token):
+    digits = sum(char.isdigit() for char in token)
+    letters = len(token) - digits - token.count("-")
+    return len(token) >= 5 and letters >= 2 and digits >= 1 and ("-" in token or digits >= 3)
+
+
+def page_models(tree):
+    """(element, line, model) for class="model-code" spans and unmarked model numbers in the body."""
+    body = next((node for node in tree.root.descendants() if node.tag == "body"), tree.root)
+    for node in body.descendants():
+        if "model-code" in node.classes and not any(item.tag in NO_TEXT_TAGS for item in node.lineage()):
+            if model := node.text():
+                yield node, node.line, model
+    for parent, line, text in body.texts(skip=lambda node: "model-code" in node.classes):
+        for match in MODEL_TOKEN.finditer(text):
+            if looks_like_model(match[0]):
+                yield parent, line + text.count("\n", 0, match.start()), match[0]
+
+
+def link_block(element):
+    """Closest card, link, paragraph, list item or table row around element that links to another post."""
+    for node in element.lineage():
+        if node.links and (node.tag in LINK_BLOCK_TAGS or any(CARD_CLASS.search(name) for name in node.classes)):
+            return node
+    return None
+
+
+def check_models(tree, linked, report):
+    """A model named in a card, link, paragraph, list item or table row must still be in the post it links to."""
+    for element, line, model in page_models(tree):
+        block = link_block(element)
+        # Prose without its own link falls back to every post this page links to.
+        posts = (block or tree.root).links
+        articles = linked(posts, line)
+        if not articles or any(article.mentions(model) for article in articles):
+            continue
+        if block is None:
+            report(line, f"型號 {model} 所在區塊沒有連到文章，本頁連結的 {len(posts)} 篇文章內文也都沒有這個型號")
+        else:
+            report(line, f"型號 {model} 不在所連結的文章 {'、'.join(sorted(posts))} 內文中")
+
+
+def check_cards(tree, linked, report):
+    """NT$ and W ranges on a post card must equal ranges in the linked post's quick conclusion."""
+    for card in tree.root.descendants():
+        if "post-card" not in card.classes or not card.links:
+            continue
+        posts = "、".join(sorted(card.links))
+        # A price field that cannot be read as an NT$ range must not pass unchecked.
+        for band in (node for node in card.descendants() if "post-price-band" in node.classes):
+            if all(label != "價格區間" for _, label, _, _ in find_ranges(band.texts())):
+                report(band.line, f"卡片價格欄「{band.text()}」讀不出 NT$ 價格區間，無法和 {posts} 的快速結論核對")
+        ranges = find_ranges(card.texts())
+        articles = linked(card.links, card.line) if ranges else []
+        if not articles:
+            continue
+        quick = [article for article in articles if article.has_quick]
+        for line, label, text, key in ranges:
+            if not quick:
+                report(line, f'卡片{label} {text} 無法核對：{posts} 沒有快速結論區塊（class="quick-picks"）')
+            elif not any(key in article.keys for article in quick):
+                values = "、".join(dict.fromkeys(
+                    value for article in quick for _, kind, value, _ in article.ranges if kind == label
+                ))
+                report(line, f"卡片{label} {text} 與 {posts} 的快速結論不一致（快速結論：{values or '沒有' + label}）")
+
+
+def glob_pages(patterns):
+    return sorted({
+        file.relative_to(ROOT).as_posix()
+        for pattern in patterns
+        for file in ROOT.glob(pattern)
+        if file.is_file()
+    })
+
+
+def check_summaries(errors):
+    """Check models and card numbers that summary pages copy from the posts they link to."""
+    articles = {}
+
+    def article(path):
+        if path not in articles:
+            try:
+                articles[path] = Article(path)
+            except FileNotFoundError:
+                articles[path] = "不存在"
+            except (OSError, UnicodeError) as exc:
+                articles[path] = f"無法讀取（{exc}）"
+        return articles[path]
+
+    card_pages = set(glob_pages(CARD_PAGES))
+    for path in glob_pages(SUMMARY_PAGES):
+        try:
+            tree = Tree((ROOT / path).read_text(encoding="utf-8"), path)
+        except (OSError, UnicodeError):
+            continue  # Unreadable published pages are reported by check_release.
+        found = []
+        missing = set()
+
+        def report(line, reason):
+            found.append((line, reason))
+
+        def linked(posts, line):
+            readable = []
+            for post in sorted(posts):
+                result = article(post)
+                if isinstance(result, Article):
+                    readable.append(result)
+                elif post not in missing:
+                    missing.add(post)
+                    report(line, f"連到的文章 {post} {result}，無法核對型號與數字")
+            return readable
+
+        check_models(tree, linked, report)
+        if path in card_pages:
+            check_cards(tree, linked, report)
+        errors.extend(f"{path}:{line} {reason}" for line, reason in sorted(found, key=lambda item: item[0]))
+
+
 def check_release():
     errors = []
     sitemap = {}
@@ -512,6 +764,7 @@ def check_release():
             published.append(path)
         if is_published or path in sitemap:
             check_page(path, page, is_published, sitemap.get(path), allowed, errors, source)
+    check_summaries(errors)
     return published, errors
 
 

@@ -43,8 +43,49 @@ def products(quick=SHORT, table=SHORT, cards=SHORT, rank=SHORT, *, regions=("qui
 
 PRODUCTS = products()
 
+OTHER_POST = "posts/other.html"
+CIRCUIT_GUIDE = "posts/taofang-yongdian.html"
+GUIDE_QUICK = """<section class="quick-picks" id="quick">
+<ul class="quick-stats">
+  <li><b>NT$2,780–3,290</b><span>官網價（2026-11-29 查詢）</span></li>
+  <li><b>1,050–1,280W</b><span>5 款的消耗功率</span></li>
+</ul>
+</section>"""
+GUIDE_MODELS = '<p>東元 <span class="model-code">YM2012CB</span>、聲寶 <span class="model-code">RE-J205TRM</span>；電鍋 600W 是大同 TAC-06HT</p>'
+OTHER_QUICK = """<section aria-labelledby="quick-heading" class="quick-picks" id="quick">
+<ul class="quick-stats"><li><b>NT$1,049–1,290</b><span>主價位帶</span></li><li><b>1,200W–1,500W</b><span>高檔或額定功率</span></li></ul>
+</section>"""
+OTHER_MODELS = '<p>Panasonic <span class="model-code">EH-NE74</span></p>'
+MINUS, HYPHEN = "\u2212", "\u2010"  # minus sign and Unicode hyphen, not the ASCII "-"
 
-class PrecheckTest(unittest.TestCase):
+
+def summary_page(*body):
+    """Body markup starts on line 4."""
+    return "<!doctype html>\n<title>摘要頁</title>\n<body>\n" + "\n".join(body) + "\n</body>\n"
+
+
+def circuit_guide(*body):
+    # noindex keeps the fixture out of the published-post checks; the summary checks still read it.
+    return summary_page('<meta name="robots" content="noindex">', *body)
+
+
+def post_card(href, *lines):
+    """A home or category post card; its lines start on the card's third line."""
+    return f'<a class="post-card post-card--lg" href="{href}">\n<h3>比較文</h3>\n' + "\n".join(lines) + "\n</a>"
+
+
+def model_card(href, model, *details):
+    spans = "".join(f"<span>{detail}</span>" for detail in details)
+    return f'<a class="model-card" href="{href}"><strong>1. 品牌 <span class="model-code">{model}</span></strong>{spans}</a>'
+
+
+def circuit_row(href, label, model):
+    return f'<tr><th scope="row"><a href="{href}">{label}</a> <span class="model-code">{model}</span></th><td class="num">1,000</td></tr>'
+
+
+class SiteTestCase(unittest.TestCase):
+    """A one-post site in a temporary directory."""
+
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch.object(precheck, "ROOT", self.root))
@@ -100,6 +141,8 @@ class PrecheckTest(unittest.TestCase):
         for line in errors.splitlines():
             self.assertRegex(line, r"^.+:\d+ .+")
 
+
+class PrecheckTest(SiteTestCase):
     def test_healthy_site_passes_and_unscheduled_draft_is_skipped(self):
         draft = '<meta name="robots" content="noindex"><button class="btn-placeholder">待補連結</button>'
         self.write("posts/draft.html", draft)
@@ -264,6 +307,189 @@ class PrecheckTest(unittest.TestCase):
         self.assertEqual((previews / "guide.png").read_bytes(), b"png-fixture")
         self.assertEqual(len(errors), 1)
         self.assertIn("出現橫向捲動（390 / 375 px）", errors[0])
+
+
+class SummaryPagesTest(SiteTestCase):
+    """Home, category and circuit-guide pages must agree with the posts they link to."""
+
+    def setUp(self):
+        super().setUp()
+        self.write(POST, self.post(GUIDE_QUICK, GUIDE_MODELS))
+        self.write(OTHER_POST, self.post(OTHER_QUICK, OTHER_MODELS))
+        self.write_sitemap(POST, OTHER_POST)
+
+    def post(self, *parts, article=None):
+        return (article or self.article).replace(PRODUCTS, "<main>\n" + "\n".join(parts) + f"\n{PRODUCTS}\n</main>")
+
+    def assert_passes(self):
+        status, _, errors = self.run_cli()
+        self.assertEqual((status, errors), (0, ""))
+
+    def rejected(self):
+        status, _, errors = self.run_cli()
+        self.assertEqual(status, 1, errors)
+        return errors.splitlines()
+
+    def test_models_and_numbers_matching_linked_posts_pass(self):
+        self.write("index.html", summary_page(post_card(
+            "posts/guide.html",
+            '<p class="post-price-band">NT$2,780 – NT$3,290</p>',
+            '<div class="spec-chips"><span class="chip">東元 <span class="model-code">YM2012CB</span></span>'
+            '<span class="chip">1,050W–1,280W</span><span class="chip">2 款官網寫 SPF15</span></div>',
+        )))
+        self.write("category/life.html", summary_page(
+            post_card(
+                "../posts/other.html",
+                '<p class="post-price-band">NT$1,049–1,290 <small>（另有 2 款跨價位參照）</small></p>',
+                '<div class="spec-chips"><span class="chip">高檔／額定 1,200–1,500W</span></div>',
+            ),
+            model_card("../posts/other.html#rank-1", "EH-NE74", "1,400W", "NT$1,790"),
+        ))
+        self.write(CIRCUIT_GUIDE, circuit_guide(
+            '<table class="circuit-table"><tbody>',
+            circuit_row("guide.html#circuit", "微波爐", "RE-J205TRM"),
+            circuit_row("other.html#circuit", "吹風機", "EH-NE74"),
+            "</tbody></table>",
+            '<ul><li><a href="other.html#circuit">吹風機</a>：Panasonic <span class="model-code">EH-NE74</span></li></ul>',
+            '<p>微波爐見<a href="guide.html#circuit">分路表</a>：東元 YM2012CB。</p>',
+            '<dl><dt>吹風機</dt><dd>見<a href="other.html#circuit">分路表</a>：<span class="model-code">EH-NE74</span></dd></dl>',
+            '<a class="related-card" href="../posts/guide.html"><strong>微波爐推薦</strong></a>',
+        ))
+        self.assert_passes()
+
+    def test_stale_card_price_and_wattage_are_rejected(self):
+        self.write("index.html", summary_page(post_card(
+            "posts/guide.html",
+            '<p class="post-price-band">NT$2,790–3,690</p>',
+            '<div class="spec-chips"><span class="chip">比較 5 款</span><span class="chip">1,100–1,280W</span>'
+            '<span class="chip">20L</span></div>',
+        )))
+        self.assertEqual(self.rejected(), [
+            "index.html:6 卡片價格區間 NT$2,790–3,690 與 posts/guide.html 的快速結論不一致（快速結論：NT$2,780–3,290）",
+            "index.html:7 卡片功率範圍 1,100–1,280W 與 posts/guide.html 的快速結論不一致（快速結論：1,050–1,280W）",
+        ])
+
+    def test_card_range_is_read_whole_and_unreadable_price_field_is_reported(self):
+        price = "與 posts/guide.html 的快速結論不一致（快速結論：NT$2,780–3,290）"
+        for field, message in (
+            ('<p class="post-price-band">NT$2,780–3,290.50</p>', f"卡片價格區間 NT$2,780–3,290.50 {price}"),
+            ('<p class="post-price-band">NT$2,780.5–3,290</p>', f"卡片價格區間 NT$2,780.5–3,290 {price}"),
+            (f'<p class="post-price-band">NT$2,790{MINUS}3,690</p>', f"卡片價格區間 NT$2,790{MINUS}3,690 {price}"),
+            (
+                f'<span class="chip">1,100{HYPHEN}1,280W</span>',
+                f"卡片功率範圍 1,100{HYPHEN}1,280W 與 posts/guide.html 的快速結論不一致（快速結論：1,050–1,280W）",
+            ),
+            (
+                '<p class="post-price-band">NT＄2,780–3,290</p>',
+                "卡片價格欄「NT＄2,780–3,290」讀不出 NT$ 價格區間，無法和 posts/guide.html 的快速結論核對",
+            ),
+        ):
+            with self.subTest(field=field):
+                self.write("index.html", summary_page(post_card("posts/guide.html", field)))
+                self.assertEqual(self.rejected(), [f"index.html:6 {message}"])
+
+    def test_card_range_found_only_outside_quick_conclusion_is_rejected(self):
+        self.write(POST, self.post(GUIDE_QUICK, GUIDE_MODELS, "<p>原價 NT$2,790–3,690，1,100–1,280W</p>"))
+        self.write("category/rental.html", summary_page(post_card(
+            "../posts/guide.html", '<p class="post-price-band">NT$2,790–3,690</p>',
+        )))
+        self.assertEqual(self.rejected(), [
+            "category/rental.html:6 卡片價格區間 NT$2,790–3,690 與 posts/guide.html 的快速結論不一致（快速結論：NT$2,780–3,290）",
+        ])
+
+    def test_card_numbers_need_a_quick_conclusion_in_the_post(self):
+        self.write(OTHER_POST, self.post(OTHER_MODELS))
+        self.write("category/life.html", summary_page(post_card(
+            "../posts/other.html", '<p class="post-price-band">NT$1,049–1,290</p>',
+        )))
+        self.assert_rejected(
+            '卡片價格區間 NT$1,049–1,290 無法核對：posts/other.html 沒有快速結論區塊（class="quick-picks"）',
+            path="category/life.html",
+        )
+
+    def test_only_post_cards_on_home_and_category_pages_are_compared_with_quick_conclusion(self):
+        self.write("category/appliance.html", summary_page(
+            model_card("../posts/guide.html#rank-3", "YM2012CB", "700W–1,050W", "NT$2,780"),
+            '<a class="know-card" href="../posts/guide.html#points">加熱 600W–1,200W</a>',
+            post_card("../posts/guide.html", "<p>比較 5 款 20L 微波爐</p>"),
+        ))
+        self.write(CIRCUIT_GUIDE, circuit_guide(
+            '<ul><li><a href="guide.html#circuit">除濕機</a>：5 款 108–143W</li></ul>',
+        ))
+        self.assert_passes()
+
+    def test_model_missing_from_linked_post_is_rejected(self):
+        self.write("index.html", summary_page(post_card(
+            "posts/guide.html", '<p>Panasonic <span class="model-code">NN-SM21SW</span></p>',
+        )))
+        self.write("category/appliance.html", summary_page(
+            model_card("../posts/guide.html#rank-4", "NN-ST21QW", "1,100W", "NT$3,690"),
+        ))
+        self.assertEqual(self.rejected(), [
+            "category/appliance.html:4 型號 NN-ST21QW 不在所連結的文章 posts/guide.html 內文中",
+            "index.html:6 型號 NN-SM21SW 不在所連結的文章 posts/guide.html 內文中",
+        ])
+
+    def test_each_circuit_table_row_is_checked_against_its_own_post(self):
+        self.write(CIRCUIT_GUIDE, circuit_guide(
+            '<table class="circuit-table"><tbody>',
+            circuit_row("guide.html#circuit", "微波爐", "YM2012CB"),
+            circuit_row("other.html#circuit", "吹風機", "EH-NE74"),
+            circuit_row("other.html#circuit", "吹風機", "RE-J205TRM"),
+            "</tbody></table>",
+        ))
+        self.assertEqual(self.rejected(), [
+            f"{CIRCUIT_GUIDE}:8 型號 RE-J205TRM 不在所連結的文章 posts/other.html 內文中",
+        ])
+
+    def test_model_beside_a_paragraph_link_is_checked_against_that_post(self):
+        # The page also links to other.html, which does mention EH-NE74.
+        for paragraph in (
+            '<p>見<a href="guide.html#circuit">微波爐</a>：Panasonic <span class="model-code">EH-NE74</span></p>',
+            '<dl><dt>微波爐</dt><dd>見<a href="guide.html#circuit">微波爐</a>：Panasonic EH-NE74</dd></dl>',
+        ):
+            with self.subTest(paragraph=paragraph):
+                self.write(CIRCUIT_GUIDE, circuit_guide('<ul><li><a href="other.html#circuit">吹風機</a></li></ul>', paragraph))
+                self.assertEqual(self.rejected(), [
+                    f"{CIRCUIT_GUIDE}:6 型號 EH-NE74 不在所連結的文章 posts/guide.html 內文中",
+                ])
+
+    def test_model_prefix_or_text_outside_post_body_does_not_count(self):
+        stale = "NN-SM21SW"
+        article = self.post(GUIDE_QUICK, GUIDE_MODELS, f"<p>新款 {stale}-PRO</p>").replace(
+            '"@type": "Article",', f'"@type": "Article", "name": "{stale}",'
+        )
+        article = article.replace("<!doctype html>", f"<!doctype html>\n<title>{stale}</title>")
+        self.write(POST, article + f'<footer><img src="x.jpg" alt="{stale}">{stale}</footer>')
+        self.write("index.html", summary_page(post_card(
+            "posts/guide.html",
+            '<span class="model-code">RE-J205TR</span>',
+            f'<span class="model-code">{stale}</span>',
+        )))
+        self.assertEqual(self.rejected(), [
+            "index.html:6 型號 RE-J205TR 不在所連結的文章 posts/guide.html 內文中",
+            f"index.html:7 型號 {stale} 不在所連結的文章 posts/guide.html 內文中",
+        ])
+
+    def test_model_in_unlinked_prose_must_be_in_a_post_the_page_links_to(self):
+        self.write(CIRCUIT_GUIDE, circuit_guide(
+            '<nav><a href="#quick">先記三個數字</a></nav>',
+            '<table><tr><th><a href="guide.html#circuit">微波爐</a></th></tr>'
+            '<tr><th><a href="other.html#circuit">吹風機</a></th></tr></table>',
+            '<p>1,400W 是 Panasonic <span class="model-code">EH-NE74</span>，電鍋 600W 是大同 TAC-06HT。</p>',
+            "<p>舊款 Panasonic NN-SM21SW 已換掉。</p>",
+        ))
+        self.assertEqual(self.rejected(), [
+            f"{CIRCUIT_GUIDE}:8 型號 NN-SM21SW 所在區塊沒有連到文章，本頁連結的 2 篇文章內文也都沒有這個型號",
+        ])
+
+    def test_link_to_missing_post_is_reported_once(self):
+        self.write("index.html", summary_page(post_card(
+            "posts/gone.html",
+            '<span class="model-code">YM2012CB</span>',
+            '<p class="post-price-band">NT$2,780–3,290</p>',
+        )))
+        self.assertEqual(self.rejected(), ["index.html:6 連到的文章 posts/gone.html 不存在，無法核對型號與數字"])
 
 
 if __name__ == "__main__":
