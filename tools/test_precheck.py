@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+import re
 import unittest
 from unittest.mock import patch
 
@@ -18,6 +19,7 @@ SOCIAL_IMAGE = "images/social.jpg"
 OG_IMAGE = f'<meta property="og:image" content="{precheck.SITE}{SOCIAL_IMAGE}">'
 SHORT = "https://s.shopee.tw/Example"
 OTHER = "https://s.shopee.tw/Other1"
+TITLE = "比較文"
 GOOD_LINK = f'<a href="{SHORT}" rel="sponsored nofollow noopener">價格</a>'
 
 
@@ -98,6 +100,7 @@ class SiteTestCase(unittest.TestCase):
  "datePublished": "{PUBLISHED}", "dateModified": "{MODIFIED}"}}
 </script>
 <figure class="article-cover"><img src="../{COVER}"></figure>
+<h1 class="page-title">{TITLE}</h1>
 <p>更新日 <time datetime="{MODIFIED}">{MODIFIED}</time></p>
 {PRODUCTS}
 """
@@ -353,8 +356,90 @@ class SummaryPagesTest(SiteTestCase):
             '<ul><li><a href="other.html#circuit">吹風機</a>：Panasonic <span class="model-code">EH-NE74</span></li></ul>',
             '<p>微波爐見<a href="guide.html#circuit">分路表</a>：東元 YM2012CB。</p>',
             '<dl><dt>吹風機</dt><dd>見<a href="other.html#circuit">分路表</a>：<span class="model-code">EH-NE74</span></dd></dl>',
-            '<a class="related-card" href="../posts/guide.html"><strong>微波爐推薦</strong></a>',
+            f'<a class="related-card" href="../posts/guide.html"><strong>{TITLE}</strong></a>',
         ))
+        self.assert_passes()
+
+    def test_article_titles_match_only_the_requested_placements(self):
+        self.write(POST, self.post(GUIDE_QUICK, GUIDE_MODELS).replace(
+            "<!doctype html>", f'<!doctype html>\n<meta property="twitter:title" content="{TITLE}">'
+        ).replace(TITLE + "</h1>", "比較<em>文</em></h1>"))
+        self.write("index.html", summary_page(
+            '<a href="posts/guide.html#points"><small>摘自〈比較<em>文</em>〉</small></a>',
+            '<p>接著讀<a href="posts/guide.html">短名</a></p>',
+            '<a class="post-card" href="posts/guide.html"><h3>導覽卡片短名</h3></a>',
+        ))
+        self.write(CIRCUIT_GUIDE, circuit_guide(
+            '<section class="further-reading"><a href="guide.html#points">比較<em>文</em></a>'
+            '<a class="related-card" href="guide.html"><strong>比較文</strong><small>卡片摘要</small></a>'
+            '<a class="related-card" href="guide.html#rank-1"><strong>型號卡片</strong></a></section>',
+        ))
+        self.write("category/rental.html", summary_page(
+            '<a href="../posts/guide.html"><small>摘自〈分類頁的短名〉</small></a>',
+        ))
+        self.assert_passes()
+
+    def test_stale_twitter_related_and_home_attribution_titles_are_rejected(self):
+        self.write(POST, self.post(GUIDE_QUICK, GUIDE_MODELS).replace(
+            "<!doctype html>", '<!doctype html>\n<meta name="twitter:title" content="舊社群標題">'
+        ))
+        self.write("index.html", summary_page(
+            '<a href="posts/guide.html#points"><small>摘自〈舊引用標題〉</small></a>',
+        ))
+        self.write(CIRCUIT_GUIDE, circuit_guide(
+            '<section><header><h2>延伸閱讀</h2></header>',
+            '<a href="guide.html#points">舊連結標題</a>',
+            '<div class="related-card"><h3>舊卡片標題</h3><a href="guide.html">閱讀</a></div></section>',
+        ))
+        errors = self.rejected()
+        self.assertEqual(len(errors), 4, errors)
+        for path, label, value in (
+            (POST, "twitter:title", "舊社群標題"),
+            ("index.html", "摘自標題", "舊引用標題"),
+            (CIRCUIT_GUIDE, "延伸閱讀標題", "舊連結標題"),
+            (CIRCUIT_GUIDE, "延伸閱讀標題", "舊卡片標題"),
+        ):
+            self.assertTrue(any(
+                re.fullmatch(rf"{re.escape(path)}:[1-9][0-9]* {label}「{value}」與 {POST} 的 <h1> 不同，應為「{TITLE}」", error)
+                for error in errors
+            ), errors)
+
+    def test_split_inline_model_has_no_boundary_but_blocks_do(self):
+        split_model = GUIDE_MODELS.replace("RE-J205TRM", "RE-J205<em>TRM</em>")
+        self.assertNotEqual(split_model, GUIDE_MODELS)
+        self.write(POST, self.post(GUIDE_QUICK, split_model, "<p>AB-123</p><p>PRO</p>"))
+        self.write("index.html", summary_page(
+            '<a href="posts/guide.html">RE-J205<em>TRM</em>，AB-123</a>',
+        ))
+        self.assert_passes()
+        self.write("index.html", summary_page('<a href="posts/guide.html">RE-J205</a>'))
+        self.assert_rejected("型號 RE-J205 不在所連結的文章", path="index.html")
+
+    def test_malformed_price_groups_are_unreadable(self):
+        for value in ("NT$27,80–32,90", "NT$2,780–3,29", "NT$27,80", "NT$2780–3,,290"):
+            with self.subTest(value=value):
+                self.write("index.html", summary_page(post_card(
+                    "posts/guide.html", f'<p class="post-price-band">{value}</p>',
+                )))
+                self.assert_rejected(f"「{value}」讀不出", path="index.html")
+
+    def test_malformed_quick_price_is_unreadable_even_with_a_valid_range(self):
+        self.write(POST, self.post(GUIDE_QUICK.replace(
+            "NT$2,780–3,290", "NT$27,80～32,90、NT$2,780–3,290"
+        ), GUIDE_MODELS))
+        self.write("index.html", summary_page(post_card(
+            "posts/guide.html", '<p class="post-price-band">NT$2780–3290</p>',
+        )))
+        self.assert_rejected("快速結論的價格區間「NT$27,80～32,90」讀不出", path=POST)
+
+    def test_valid_price_grouping_and_single_price(self):
+        self.write(POST, self.post(GUIDE_QUICK.replace(
+            "NT$2,780–3,290", "NT$2,780–3,290、NT$2,990–4,880、NT$1,000"
+        ), GUIDE_MODELS))
+        self.write("index.html", summary_page(post_card(
+            "posts/guide.html", '<p class="post-price-band">NT$2,780–3,290、NT$2,990–4,880</p>',
+            "<p>另計 NT$1,000</p>",
+        )))
         self.assert_passes()
 
     def test_stale_card_price_and_wattage_are_rejected(self):

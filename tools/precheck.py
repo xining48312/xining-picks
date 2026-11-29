@@ -56,6 +56,16 @@ SUMMARY_PAGES = ("index.html", "category/*.html", "posts/taofang-yongdian.html")
 CARD_PAGES = ("index.html", "category/*.html")
 POST_FILE = re.compile(r"posts/[^/]+\.html")
 NO_TEXT_TAGS = {"head", "title", "script", "style", "template"}
+# Elements that start a new line or box, so the text on either side never runs together. Every other tag is
+# inline and adds nothing to the visible text: RE-J205<em>TRM</em> reads as RE-J205TRM, not RE-J205 TRM.
+BLOCK_TAGS = {
+    "address", "article", "aside", "blockquote", "body", "br", "caption", "dd", "details", "dialog", "div",
+    "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6",
+    "header", "hgroup", "hr", "html", "legend", "li", "main", "menu", "nav", "ol", "p", "pre", "search",
+    "section", "summary", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "ul",
+}
+# Only these characters collapse into one space when a browser renders text; U+3000 and NBSP stay as written.
+HTML_SPACE = re.compile(r"[ \t\n\f\r]+")
 LINK_BLOCK_TAGS = {"a", "p", "dd", "li", "tr"}
 CARD_CLASS = re.compile(r"(?:^|-)card$")
 # A model runs over letters, digits and hyphens on both pages, so ABC123 is neither ABC123-PRO nor XABC123.
@@ -64,12 +74,21 @@ MODEL_CHARS = "0-9A-Za-z-"
 MODEL_TOKEN = re.compile(rf"(?<![{MODEL_CHARS}])[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*(?![{MODEL_CHARS}])")
 # The whole number, decimals included, so NT$2,780–3,290.50 is not read as NT$2,780–3,290.
 NUMBER = r"\d(?:[\d,]*\d)?(?:\.\d+)?"
+# Prices are captured with any commas and dots, then must be written as 2,780 or 2780: a misplaced thousands
+# separator (NT$27,80) makes the range unreadable instead of reading as 2780 once the commas are dropped.
+PRICE_NUMBER = r",*\d(?:[\d,.]*\d)?"
+PRICE_FORMAT = re.compile(r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
+BAD_PRICE = "金額格式錯誤（千分位逗號後須剛好 3 位數字，例如 2,780，也可寫 2780）"
 # Hyphens, dashes, minus signs and tildes, half- or full-width.
 RANGE_TO = r"\s*(?:[-\u2010-\u2015\u2212\ufe63\uff0d~\uff5e\u301c]|至|到)\s*"
+# Capture the complete numeric token before validating comma placement.
 RANGES = (
-    ("價格區間", re.compile(rf"NT\$\s*({NUMBER}){RANGE_TO}(?:NT\$\s*)?({NUMBER})")),
-    ("功率範圍", re.compile(rf"(?<![0-9A-Za-z.,])({NUMBER})\s*W?{RANGE_TO}({NUMBER})\s*W(?![A-Za-z])")),
+    ("價格區間", re.compile(rf"NT\$\s*({PRICE_NUMBER})(?:{RANGE_TO}(?:NT\$\s*)?({PRICE_NUMBER}))?"), PRICE_FORMAT),
+    ("功率範圍", re.compile(rf"(?<![0-9A-Za-z.,])({NUMBER})\s*W?{RANGE_TO}({NUMBER})\s*W(?![A-Za-z])"), None),
 )
+TITLE_PAGES = ("index.html", "category/*.html", "posts/*.html")
+RELATED_MARKERS = {"related", "related-cards", "related-card", "further-reading"}
+QUOTED_TITLE = re.compile(r"摘自[ \t\n\f\r]*〈([^〈〉]*)〉")
 
 
 def domain_matches(host, domain):
@@ -507,11 +526,15 @@ class Element:
 
     def __init__(self, tag, attrs, line, parent):
         self.tag = tag
+        self.attrs = attrs
         self.classes = attrs.get("class", "").split()
         self.line = line
         self.parent = parent
         self.children = []
         self.links = set()
+        # For <a>: the other post its href points to, and the href's #fragment.
+        self.post = None
+        self.fragment = ""
 
     def lineage(self):
         node = self
@@ -551,6 +574,8 @@ class Tree(HTMLParser):
         element = Element(tag, attrs, self.getpos()[0], self.current)
         self.current.children.append(element)
         if tag == "a" and (post := linked_post(attrs.get("href", ""), self.path)):
+            element.post = post
+            element.fragment = attrs["href"].strip().partition("#")[2]
             for node in element.lineage():
                 node.links.add(post)
         if tag not in VOID_TAGS:
@@ -566,23 +591,70 @@ class Tree(HTMLParser):
         self.current.children.append((self.getpos()[0], data))
 
 
-def find_ranges(pieces):
-    """NT$ price ranges and W ranges in text pieces, as (line, label, text, comparable key)."""
-    offsets, lines, parts, size = [], [], [], 0
-    for _, line, text in pieces:
-        offsets.append(size)
-        lines.append(line)
-        parts.append(text)
-        size += len(text) + 1
-    # A space at every tag boundary keeps numbers in neighbouring tags apart.
-    text = " ".join(parts)
+def visible_pieces(element, skip=lambda element: False):
+    """(parent, line, text) pieces in reading order, with None where a block-level or skipped element starts or ends."""
+    for child in element.children:
+        if not isinstance(child, Element):
+            yield (element, *child)
+        elif child.tag not in NO_TEXT_TAGS:
+            skipped = skip(child)
+            edge = child.tag in BLOCK_TAGS or skipped
+            if edge:
+                yield None
+            if not skipped:
+                yield from visible_pieces(child, skip)
+            if edge:
+                yield None
+
+
+class VisibleText:
+    """Text as a browser shows it: tags add nothing, and a block-level element begins a new line."""
+
+    def __init__(self, element, skip=lambda element: False, separator=""):
+        self.starts, self.pieces, parts, size = [], [], [], 0
+        for piece in visible_pieces(element, skip):
+            text = "\n" if piece is None else piece[2]
+            if piece is not None:
+                if parts:
+                    parts.append(separator)
+                    size += len(separator)
+                self.starts.append(size)
+                self.pieces.append(piece)
+            parts.append(text)
+            size += len(text)
+        self.text = "".join(parts)
+
+    def locate(self, position):
+        """(parent element, line) of the text piece at position."""
+        index = max(bisect_right(self.starts, position) - 1, 0)
+        parent, line, text = self.pieces[index]
+        return parent, line + text.count("\n", 0, position - self.starts[index])
+
+
+def collapse(text):
+    """Text with each run of HTML whitespace shown as one space, as rendered."""
+    return HTML_SPACE.sub(" ", text).strip(" ")
+
+
+def find_ranges(element):
+    """Read comparable price and wattage ranges, and retain malformed prices for diagnostics."""
     found = []
-    for label, pattern in RANGES:
-        for match in pattern.finditer(text):
-            index = bisect_right(offsets, match.start()) - 1
-            line = lines[index] + text.count("\n", offsets[index], match.start())
-            key = (label, *(Decimal(number.replace(",", "")) for number in match.groups()))
-            found.append((match.start(), line, label, " ".join(match[0].split()), key))
+    for label, pattern, number_format in RANGES:
+        # Keep wattage extraction compatible with adjacent labels such as 12–35W</b><span>LG.
+        visible = VisibleText(element, separator="" if number_format else " ")
+        for match in pattern.finditer(visible.text):
+            numbers = tuple(number for number in match.groups() if number is not None)
+            kind = label
+            if number_format and not all(number_format.fullmatch(number) for number in numbers):
+                key = None
+                if len(numbers) == 1:
+                    kind = "價格"
+            elif len(numbers) == 1:
+                continue
+            else:
+                key = (label, *(Decimal(number.replace(",", "")) for number in numbers))
+            _, line = visible.locate(match.start())
+            found.append((match.start(), line, kind, collapse(match[0]), key))
     return [item[1:] for item in sorted(found, key=lambda item: item[0])]
 
 
@@ -592,10 +664,13 @@ class Article:
     def __init__(self, path):
         tree = Tree((ROOT / path).read_text(encoding="utf-8"), path)
         main = next((node for node in tree.root.descendants() if node.tag == "main"), tree.root)
-        self.text = " ".join(text for _, _, text in main.texts())
+        # Visible text, so RE-J205<em>TRM</em> is the model RE-J205TRM and never the model RE-J205.
+        self.text = VisibleText(main).text
         quick = [node for node in tree.root.descendants() if "quick-picks" in node.classes]
         self.has_quick = bool(quick)
-        self.ranges = [found for node in quick for found in find_ranges(node.texts())]
+        found = [item for node in quick for item in find_ranges(node)]
+        self.ranges = [item for item in found if item[3] is not None]
+        self.unreadable = [item for item in found if item[3] is None]
         self.keys = {key for *_, key in self.ranges}
 
     def mentions(self, model):
@@ -615,10 +690,11 @@ def page_models(tree):
         if "model-code" in node.classes and not any(item.tag in NO_TEXT_TAGS for item in node.lineage()):
             if model := node.text():
                 yield node, node.line, model
-    for parent, line, text in body.texts(skip=lambda node: "model-code" in node.classes):
-        for match in MODEL_TOKEN.finditer(text):
-            if looks_like_model(match[0]):
-                yield parent, line + text.count("\n", 0, match.start()), match[0]
+    # Read from the visible text like the linked post, so a model split by an inline tag stays one model.
+    visible = VisibleText(body, skip=lambda node: "model-code" in node.classes)
+    for match in MODEL_TOKEN.finditer(visible.text):
+        if looks_like_model(match[0]):
+            yield *visible.locate(match.start()), match[0]
 
 
 def link_block(element):
@@ -650,11 +726,15 @@ def check_cards(tree, linked, report):
         if "post-card" not in card.classes or not card.links:
             continue
         posts = "、".join(sorted(card.links))
-        # A price field that cannot be read as an NT$ range must not pass unchecked.
+        found = find_ranges(card)
+        # A price that cannot be read as an NT$ range must not pass unchecked.
+        for line, label, text, key in found:
+            if key is None:
+                report(line, f"卡片{label}「{text}」讀不出：{BAD_PRICE}，無法和 {posts} 的快速結論核對")
         for band in (node for node in card.descendants() if "post-price-band" in node.classes):
-            if all(label != "價格區間" for _, label, _, _ in find_ranges(band.texts())):
+            if not any(label.startswith("價格") for _, label, _, _ in find_ranges(band)):
                 report(band.line, f"卡片價格欄「{band.text()}」讀不出 NT$ 價格區間，無法和 {posts} 的快速結論核對")
-        ranges = find_ranges(card.texts())
+        ranges = [item for item in found if item[3] is not None]
         articles = linked(card.links, card.line) if ranges else []
         if not articles:
             continue
@@ -666,7 +746,9 @@ def check_cards(tree, linked, report):
                 values = "、".join(dict.fromkeys(
                     value for article in quick for _, kind, value, _ in article.ranges if kind == label
                 ))
-                report(line, f"卡片{label} {text} 與 {posts} 的快速結論不一致（快速結論：{values or '沒有' + label}）")
+                if values or not any(kind == label for article in quick for _, kind, _, _ in article.unreadable):
+                    report(line, f"卡片{label} {text} 與 {posts} 的快速結論不一致（快速結論：{values or '沒有' + label}）")
+
 
 
 def glob_pages(patterns):
@@ -681,6 +763,7 @@ def glob_pages(patterns):
 def check_summaries(errors):
     """Check models and card numbers that summary pages copy from the posts they link to."""
     articles = {}
+    checked_prices = set()
 
     def article(path):
         if path not in articles:
@@ -718,7 +801,103 @@ def check_summaries(errors):
         check_models(tree, linked, report)
         if path in card_pages:
             check_cards(tree, linked, report)
+            for post in sorted(tree.root.links - checked_prices):
+                checked_prices.add(post)
+                target = article(post)
+                if isinstance(target, Article):
+                    errors.extend(
+                        f"{post}:{line} 快速結論的{label}「{value}」讀不出：{BAD_PRICE}"
+                        for line, label, value, _ in target.unreadable
+                    )
         errors.extend(f"{path}:{line} {reason}" for line, reason in sorted(found, key=lambda item: item[0]))
+
+
+def read_pages(patterns):
+    """{path: HTML} for the readable pages matching patterns, without the post template."""
+    sources = {}
+    for path in glob_pages(patterns):
+        if path == "posts/post-template.html":
+            continue
+        try:
+            sources[path] = (ROOT / path).read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue  # Unreadable published pages are reported by check_release.
+    return sources
+
+
+def page_title(tree):
+    """(visible text of the page's only <h1>, None), or (None, why there is no single <h1>)."""
+    headings = [
+        node for node in tree.root.descendants()
+        if node.tag == "h1" and not any(item.tag in NO_TEXT_TAGS for item in node.lineage())
+    ]
+    if len(headings) == 1:
+        return collapse(VisibleText(headings[0]).text), None
+    return None, f"有 {len(headings)} 個 <h1>" if headings else "沒有 <h1>"
+
+
+def in_related_section(anchor):
+    for node in anchor.lineage():
+        if RELATED_MARKERS.intersection(node.classes) or node.attrs.get("id") in RELATED_MARKERS:
+            return True
+        if node.tag == "section" and any(
+            heading.tag == "h2" and heading.text() == "延伸閱讀"
+            and (heading.parent is node or heading.parent.tag == "header" and heading.parent.parent is node)
+            for heading in node.descendants()
+        ):
+            return True
+    return False
+
+
+def check_titles(sources):
+    """Compare article Twitter titles, related links and homepage attributions with article headings."""
+    trees = {path: Tree(source, path) for path, source in sources.items()}
+    titles = {path: page_title(tree) for path, tree in trees.items() if POST_FILE.fullmatch(path)}
+    errors = []
+    for path, tree in trees.items():
+        found = []
+
+        def compare(line, label, value, post):
+            if post not in titles:
+                return
+            heading, problem = titles[post]
+            if problem:
+                found.append((line, f"{label}「{value}」無法核對：{post} {problem}"))
+            elif value != heading:
+                found.append((line, f"{label}「{value}」與 {post} 的 <h1> 不同，應為「{heading}」"))
+
+        for node in tree.root.descendants():
+            if node.tag == "meta" and path in titles and any(
+                node.attrs.get(attr, "").strip().lower() == "twitter:title" for attr in ("name", "property")
+            ):
+                compare(node.line, "twitter:title", collapse(node.attrs.get("content", "")), path)
+
+            if node.tag != "a" or not node.post:
+                continue
+            if in_related_section(node) and not RANK_ID.fullmatch(node.fragment):
+                card = next((parent for parent in node.lineage() if "related-card" in parent.classes), node)
+                if card is not node:
+                    article_links = [child for child in card.descendants() if child.tag == "a" and child.post]
+                    if article_links != [node]:
+                        card = node
+                headings = [child for child in card.descendants() if child.tag in {"h2", "h3", "h4", "h5", "h6"}]
+                if not headings and "related-card" in card.classes:
+                    headings = [child for child in card.descendants() if child.tag == "strong"]
+                for title in headings or [node]:
+                    compare(title.line, "延伸閱讀標題", collapse(VisibleText(title).text), node.post)
+
+        if path == "index.html":
+            visible = VisibleText(tree.root)
+            for match in QUOTED_TITLE.finditer(visible.text):
+                parent, line = visible.locate(match.start())
+                # An enclosing link identifies the source even when the card contains several links.
+                anchor = next((node for node in parent.lineage() if node.tag == "a" and node.post), None)
+                block = anchor or link_block(parent)
+                if block and len(block.links) == 1 and not RANK_ID.fullmatch(block.fragment):
+                    compare(line, "摘自標題", collapse(match[1]), next(iter(block.links)))
+
+        errors.extend(f"{path}:{line} {reason}" for line, reason in sorted(found, key=lambda item: item[0]))
+    return errors
 
 
 def check_release():
@@ -765,6 +944,7 @@ def check_release():
         if is_published or path in sitemap:
             check_page(path, page, is_published, sitemap.get(path), allowed, errors, source)
     check_summaries(errors)
+    errors.extend(check_titles(read_pages(TITLE_PAGES)))
     return published, errors
 
 

@@ -18,3 +18,4 @@ jobs:
           python-version: '3.12'
       - run: python3 tools/precheck.py
       - run: python3 -m unittest discover -s tools -p 'test_*.py'
+        if: always()
