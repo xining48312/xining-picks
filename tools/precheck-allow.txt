@@ -1,10 +1,14 @@
 3m.com.tw
+chang-hun.com.tw
+cna.com.tw
 documents.philips.com
+electrolux.com.tw
 filtrete.com.tw
 gov.tw
 irisohyamatw.com
 law.moj.gov.tw
 lg.com
+mi.com
 northern.com.tw
 panasonic-europe-service.com
 panasonic.com
@@ -14,6 +18,7 @@ plusminuszero.com.tw
 s.shopee.tw
 sampo.com.tw
 schema.org
+sunpentown.com.tw
 taipower.com.tw
 tatung.com
 tcylife.net
