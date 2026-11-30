@@ -76,6 +76,11 @@ def post_card(href, *lines):
     return f'<a class="post-card post-card--lg" href="{href}">\n<h3>比較文</h3>\n' + "\n".join(lines) + "\n</a>"
 
 
+def card_meta(time):
+    """A post card's meta line, as on the home and category pages."""
+    return f'<small class="post-meta">家電・租屋　·　{time}　·　比較 5 款</small>'
+
+
 def model_card(href, model, *details):
     spans = "".join(f"<span>{detail}</span>" for detail in details)
     return f'<a class="model-card" href="{href}"><strong>1. 品牌 <span class="model-code">{model}</span></strong>{spans}</a>'
@@ -259,6 +264,18 @@ class PrecheckTest(SiteTestCase):
     def test_invalid_json_ld(self):
         self.change_article('"@type": "Article",', '"@type": "Article"')
         self.assert_rejected("JSON-LD 無法解析")
+
+    def test_directory_links_to_the_home_page_are_accepted(self):
+        pages = {"index.html": "./", "about.html": "./", "category/life.html": "../", POST: "../"}
+        for page, home in pages.items():
+            for href in (home, home + "#method"):
+                self.assertEqual(precheck.site_file(href, page), "index.html")
+                self.assertIsNone(precheck.linked_post(href, page))
+            nav = f'<a href="{home}">同級之選</a><a href="{home}#categories">全部分類</a>'
+            self.write(page, (self.article if page == POST else OG_IMAGE + "\n") + nav)
+        self.write_sitemap(*pages)
+        status, _, errors = self.run_cli()
+        self.assertEqual((status, errors), (0, ""))
 
     def test_screenshot_server_uses_os_assigned_port(self):
         @contextmanager
@@ -567,6 +584,61 @@ class SummaryPagesTest(SiteTestCase):
         self.assertEqual(self.rejected(), [
             f"{CIRCUIT_GUIDE}:8 型號 NN-SM21SW 所在區塊沒有連到文章，本頁連結的 2 篇文章內文也都沒有這個型號",
         ])
+
+    def test_card_dates_equal_to_the_linked_posts_publish_date_pass(self):
+        self.write("index.html", summary_page(
+            post_card("posts/guide.html", card_meta(f'<time datetime="{PUBLISHED}">{PUBLISHED}</time>')),
+            post_card("posts/other.html#rank-1", card_meta(f'<time datetime="{PUBLISHED}">11-27</time>')),
+            post_card("posts/guide.html", card_meta("<time>2026/11/27</time>"), card_meta("<time>2026 年 11 月 27 日</time>")),
+            post_card("posts/guide.html", card_meta('<time datetime="--11-27">11月27日</time>')),
+        ))
+        # Not publish dates: dates named as other dates, a reading time, a card without a date, dates outside post cards.
+        self.write("category/rental.html", summary_page(
+            post_card(
+                "../posts/guide.html",
+                card_meta(f'<time datetime="{PUBLISHED}">{PUBLISHED}</time>　·　更新 <time>{MODIFIED}</time>'),
+                f"<p><small>（<time>{MODIFIED}</time> 查價）</small></p>",
+                f'<p>價格查詢日：<span><time datetime="{MODIFIED}">{MODIFIED}</time></span></p>',
+                f"<small>最後核對日\n<time>{MODIFIED}</time></small>",
+                '<small class="post-meta"><time datetime="PT5M">5 分鐘</time></small>',
+            ),
+            post_card("../posts/other.html", "<p>沒有日期</p>"),
+            f'<a class="post-card" href="../about.html"><time>{MODIFIED}</time></a>',
+            f'<p><time>{MODIFIED}</time> 見<a href="../posts/guide.html">比較文</a></p>',
+        ))
+        self.assert_passes()
+
+    def test_card_date_other_than_the_linked_posts_publish_date_is_rejected(self):
+        later = "2026-11-28"
+        self.write(OTHER_POST, self.post(OTHER_QUICK, OTHER_MODELS).replace(PUBLISHED, later))
+        self.write("index.html", summary_page(
+            post_card("posts/guide.html", card_meta('<time datetime="2026-11-26">2026-11-26</time>')),
+            post_card("posts/other.html", card_meta(f'<time datetime="{later}">11-27</time>')),
+        ))
+        self.write("category/rental.html", summary_page(
+            post_card("../posts/guide.html", card_meta("<time>11/26</time>")),
+            post_card("../posts/guide.html", card_meta('<time datetime="2025-11-27">2025-11-27</time>')),
+            post_card("../posts/guide.html", card_meta("<time>2026-02-30</time>")),
+            post_card("../posts/guide.html", card_meta(f'<time datetime="{PUBLISHED}">日期待補</time>')),
+            # 更新 names the date after it, so the card date before it is still the publish date.
+            post_card("../posts/guide.html", card_meta('<time datetime="2026-11-26">2026-11-26</time> 更新 2026-11-29')),
+        ))
+        guide = f"與所連文章 posts/guide.html 的發布日 {PUBLISHED}（JSON-LD datePublished）不一致"
+        self.assertEqual(self.rejected(), [
+            f"category/rental.html:6 卡片日期 11/26 {guide}",
+            f"category/rental.html:10 卡片日期 2025-11-27 {guide}",
+            "category/rental.html:14 卡片日期「2026-02-30」不是有效日期，無法和 posts/guide.html 的發布日核對",
+            f'category/rental.html:18 卡片日期「日期待補（datetime="{PUBLISHED}"）」的顯示文字讀不出日期，'
+            "無法和 posts/guide.html 的發布日核對",
+            f"category/rental.html:22 卡片日期 2026-11-26 {guide}",
+            f"index.html:6 卡片日期 2026-11-26 {guide}",
+            f'index.html:10 卡片日期 11-27（datetime="{later}"） 與所連文章 posts/other.html 的發布日 {later}'
+            "（JSON-LD datePublished）不一致",
+        ])
+        self.write(POST, self.post(GUIDE_QUICK, GUIDE_MODELS).replace(f'"datePublished": "{PUBLISHED}", ', ""))
+        self.assert_rejected(
+            "卡片日期 2026-11-26 無法核對：posts/guide.html 沒有可讀的 JSON-LD datePublished", path="index.html"
+        )
 
     def test_link_to_missing_post_is_reported_once(self):
         self.write("index.html", summary_page(post_card(

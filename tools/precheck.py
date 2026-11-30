@@ -51,9 +51,20 @@ RANK_ID = re.compile(r"rank-([1-9][0-9]*)")
 RANK_HREF = re.compile(r"#rank-([1-9][0-9]*)")
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 # Pages that repeat facts from the posts they link to. Models there must still be in the linked post;
-# price and wattage ranges on post cards must equal the linked post's quick conclusion (.quick-picks).
+# price and wattage ranges on post cards must equal the linked post's quick conclusion (.quick-picks),
+# and the date on a post card must be the linked post's JSON-LD datePublished.
 SUMMARY_PAGES = ("index.html", "category/*.html", "posts/taofang-yongdian.html")
 CARD_PAGES = ("index.html", "category/*.html")
+# A post card's <time>: 2026-11-27, 2026/11/27, 2026.11.27, 2026年11月27日, or without the year 11-27,
+# --11-27 (HTML yearless date), 11/27 or 11月27日.
+CARD_DATE = re.compile(r"(?<!\d)(?:(\d{4})\s*[-/.年]\s*|--)?(\d{1,2})\s*[-/.月]\s*(\d{1,2})(?!\d)")
+# A <time> on a post card is its publish date unless a label names another date: right before it (更新 2026-11-29,
+# 價格查詢日：11-28) or right after it with no other date following (11-28 查價, but not 11-26 更新 11-29).
+# Labels are read within the phrase, which ends at separators and block edges: 家電・租屋　·　2026-11-27　·　比較 4 款.
+OTHER_DATE = r"(?:更新|修訂|查詢|查價|核對)"
+LABEL_BEFORE = re.compile(rf"{OTHER_DATE}[日期時間]*[於在]?\s*[：:]?\s*$")
+LABEL_AFTER = re.compile(rf"^\s*[（(]?\s*{OTHER_DATE}")
+PHRASE_END = re.compile(r"[·・•|｜,，、;；。\n]")
 POST_FILE = re.compile(r"posts/[^/]+\.html")
 NO_TEXT_TAGS = {"head", "title", "script", "style", "template"}
 # Elements that start a new line or box, so the text on either side never runs together. Every other tag is
@@ -659,10 +670,15 @@ def find_ranges(element):
 
 
 class Article:
-    """Body text and quick-conclusion ranges of a post that a summary page links to."""
+    """Body text, quick-conclusion ranges and publish date of a post that a summary page links to."""
 
     def __init__(self, path):
-        tree = Tree((ROOT / path).read_text(encoding="utf-8"), path)
+        self.path = path
+        source = (ROOT / path).read_text(encoding="utf-8")
+        # The JSON-LD datePublished that check_page compares with article:published_time.
+        fields = check_json(Page(source), lambda line, reason: None)["datePublished"]
+        self.published = sorted({day for _, value in fields if (day := calendar_date(value))})
+        tree = Tree(source, path)
         main = next((node for node in tree.root.descendants() if node.tag == "main"), tree.root)
         # Visible text, so RE-J205<em>TRM</em> is the model RE-J205TRM and never the model RE-J205.
         self.text = VisibleText(main).text
@@ -750,6 +766,90 @@ def check_cards(tree, linked, report):
                     report(line, f"卡片{label} {text} 與 {posts} 的快速結論不一致（快速結論：{values or '沒有' + label}）")
 
 
+def text_around(container, target):
+    """Visible text of container before and after target, with block-level edges as line breaks."""
+    before, after = [], []
+    side = before
+
+    def walk(node):
+        nonlocal side
+        for child in node.children:
+            if child is target:
+                side = after
+            elif not isinstance(child, Element):
+                side.append(HTML_SPACE.sub(" ", child[1]))
+            elif child.tag not in NO_TEXT_TAGS:
+                edge = "\n" if child.tag in BLOCK_TAGS else ""
+                side.append(edge)
+                walk(child)
+                side.append(edge)
+
+    walk(container)
+    return "".join(before), "".join(after)
+
+
+def names_other_date(time, card):
+    """Whether a label in the phrase around time says it is an update or lookup date rather than the publish date."""
+    container = next(node for node in time.lineage() if node is card or node.tag in BLOCK_TAGS)
+    before, after = text_around(container, time)
+    text = time.text()
+    match = CARD_DATE.search(text)
+    split = match.span() if match else (len(text), len(text))
+    before = PHRASE_END.split(before + text[:split[0]])[-1]
+    after = PHRASE_END.split(text[split[1]:] + after)[0]
+    return bool(LABEL_BEFORE.search(before) or (LABEL_AFTER.search(after) and not CARD_DATE.search(after)))
+
+
+def card_day(value):
+    """(year or None, month, day) of the first date in value; None if it has none, False if that date does not exist."""
+    match = CARD_DATE.search(value)
+    if not match:
+        return None
+    year, month, day = (int(part) if part else None for part in match.groups())
+    try:
+        date(year or 2000, month, day)  # 2000 is a leap year, so a yearless 02-29 exists.
+    except ValueError:
+        return False
+    return year, month, day
+
+
+def same_day(value, published):
+    year, month, day = value
+    return year in (None, published.year) and (month, day) == (published.month, published.day)
+
+
+def check_card_dates(tree, linked, report):
+    """The date on a post card must equal the JSON-LD datePublished of the post the card links to."""
+    for time in (node for node in tree.root.descendants() if node.tag == "time"):
+        card = next((node for node in time.lineage() if "post-card" in node.classes), None)
+        if card is None or not card.links:
+            continue
+        attr, text = time.attrs.get("datetime", "").strip(), time.text()
+        attr_day, text_day = card_day(attr), card_day(text)
+        if (attr_day is None and text_day is None) or names_other_date(time, card):
+            continue  # Not a calendar date (a reading time such as datetime="PT5M"), or not the publish date.
+        shown = f'{text}（datetime="{attr}"）' if text and attr and text != attr else text or f'datetime="{attr}"'
+        posts = "、".join(sorted(card.links))
+        if False in (attr_day, text_day):
+            report(time.line, f"卡片日期「{shown}」不是有效日期，無法和 {posts} 的發布日核對")
+            continue
+        if text and text_day is None:
+            report(time.line, f"卡片日期「{shown}」的顯示文字讀不出日期，無法和 {posts} 的發布日核對")
+            continue
+        days = [day for day in (attr_day, text_day) if day]
+        articles = linked(card.links, time.line)
+        dated = [article for article in articles if article.published]
+        if articles and not dated:
+            report(time.line, f"卡片日期 {shown} 無法核對：{posts} 沒有可讀的 JSON-LD datePublished")
+        elif dated and not any(
+            all(same_day(day, published) for day in days) for article in dated for published in article.published
+        ):
+            expected = "、".join(
+                f"{article.path} 的發布日 {'、'.join(map(str, article.published))}" for article in dated
+            )
+            report(time.line, f"卡片日期 {shown} 與所連文章 {expected}（JSON-LD datePublished）不一致")
+
+
 
 def glob_pages(patterns):
     return sorted({
@@ -801,6 +901,7 @@ def check_summaries(errors):
         check_models(tree, linked, report)
         if path in card_pages:
             check_cards(tree, linked, report)
+            check_card_dates(tree, linked, report)
             for post in sorted(tree.root.links - checked_prices):
                 checked_prices.add(post)
                 target = article(post)
