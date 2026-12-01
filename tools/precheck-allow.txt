@@ -7,6 +7,7 @@ electrolux.com.tw
 filtrete.com.tw
 gov.tw
 irisohyamatw.com
+kinyo.tw
 law.moj.gov.tw
 lg.com
 mi.com
@@ -16,6 +17,8 @@ panasonic.com
 panasonic.com.tw
 philips-da.com.tw
 plusminuszero.com.tw
+powersync.com.tw
+px.com.tw
 s.shopee.tw
 sampo.com.tw
 schema.org
@@ -25,5 +28,6 @@ tatung.com
 tcylife.net
 tescom-japan.com.tw
 toshiba-lifestyle.com
+weitien.com.tw
 whirlpool.com.tw
 xining48312.github.io
