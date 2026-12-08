@@ -3,6 +3,7 @@ chang-hun.com.tw
 chimei.com.tw
 cna.com.tw
 documents.philips.com
+electrolux.bynder.com
 electrolux.com.tw
 filtrete.com.tw
 gov.tw
@@ -30,4 +31,5 @@ tescom-japan.com.tw
 toshiba-lifestyle.com
 weitien.com.tw
 whirlpool.com.tw
+www.electrolux.com.sg
 xining48312.github.io
