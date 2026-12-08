@@ -88,17 +88,11 @@
     #overview .compare-table .col-product { width: 13%; }
     #quick .quick-detail { overflow-wrap: anywhere; }
     #quick .quick-list li { grid-template-columns: minmax(0, 1fr); }
-    #overview .compare-cards a:has(.model-code) {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "name price" "specs specs" "extra extra";
-      overflow-wrap: anywhere;
-    }
-    #overview .compare-cards .btn-shop { margin-inline-start: 14px; }
+    #overview .compare-cards a:has(.model-code) { overflow-wrap: anywhere; }
     @media (max-width: 41.99rem) {
-      #ranking .rank-side { grid-template-columns: minmax(0, 1fr); }
       #overview .compare-cards a:has(.model-code) {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "name" "price" "specs" "extra";
+        grid-template-columns: 36px minmax(0, 1fr);
+        grid-template-areas: "img name" "img price" "specs specs" "extra extra";
       }
       #overview .compare-cards a:has(.model-code) .price-with-source {
         max-inline-size: 100%;
@@ -221,7 +215,12 @@
             <thead><tr><th scope="col">型號</th><th scope="col">插座與開關</th><th scope="col">線長</th><th scope="col">線徑</th><th scope="col">額定</th><th scope="col">過載保護（官方原詞）</th><th scope="col">防火（官方原詞）</th><th scope="col">BSMI 字號</th><th scope="col">保固／產地</th><th scope="col">蝦皮標價（2026-12-01）</th></tr></thead>
             <tbody>
               <tr>
-                <th scope="row" class="col-product"><a href="#rank-1">威電 <span class="model-code">CK3662</span></a></th>
+                <th scope="row" class="col-product">
+                  <div class="compare-product">
+                    <img src="../images/products/weitien-ck3662.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
+                    <div><a href="#rank-1">威電 <span class="model-code">CK3662</span></a></div>
+                  </div>
+                </th>
                 <td>6 開 6 座 3 孔（3P），6 獨立開關，1 組加大間距</td>
                 <td>6／9／15 尺（直營標價對應長度以商品頁為準）</td>
                 <td>VCTF 2.0m㎡ x 3C</td>
@@ -233,7 +232,12 @@
                 <td><strong>NT$569</strong><span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>蝦皮直營 - 3C家電館<br>蝦皮直營，非官方店</span><br><a class="btn-shop" href="https://s.shopee.tw/8fUMCkGLHs" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：CK3662">到蝦皮看即時價格</a></td>
               </tr>
               <tr>
-                <th scope="row" class="col-product"><a href="#rank-2">PX 大通 <span class="model-code">PEC-3766W</span></a></th>
+                <th scope="row" class="col-product">
+                  <div class="compare-product">
+                    <img src="../images/products/px-pec-3766w.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
+                    <div><a href="#rank-2">PX 大通 <span class="model-code">PEC-3766W</span></a></div>
+                  </div>
+                </th>
                 <td>7 切 6 座 3 孔，6 獨立開關＋1 總開關，加大間距</td>
                 <td>1.8m／6 尺</td>
                 <td>未列</td>
@@ -245,7 +249,12 @@
                 <td><strong>NT$599</strong><span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>蝦皮直營 - 3C家電館<br>蝦皮直營，非官方店</span><br><a class="btn-shop" href="https://s.shopee.tw/8pnmP3Fhwv" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：PEC-3766W">到蝦皮看即時價格</a></td>
               </tr>
               <tr>
-                <th scope="row" class="col-product"><a href="#rank-3">群加 <span class="model-code">TPS366AN9018</span></a></th>
+                <th scope="row" class="col-product">
+                  <div class="compare-product">
+                    <img src="../images/products/powersync-tps366an9018.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
+                    <div><a href="#rank-3">群加 <span class="model-code">TPS366AN9018</span></a></div>
+                  </div>
+                </th>
                 <td>6 開 6 插 3 孔接地，6 獨立開關</td>
                 <td>未列</td>
                 <td>VCTF 2.0mm²粗電線，芯數未列</td>
@@ -257,7 +266,12 @@
                 <td><strong>NT$659</strong><span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>群加國際旗艦店<br>品牌官方店</span><br><a class="btn-shop" href="https://s.shopee.tw/907CbMF4by" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：TPS366AN9018">到蝦皮看即時價格</a></td>
               </tr>
               <tr>
-                <th scope="row" class="col-product"><a href="#rank-4">KINYO <span class="model-code">CG3666</span>（跨價位參照）</a></th>
+                <th scope="row" class="col-product">
+                  <div class="compare-product">
+                    <img src="../images/products/kinyo-cg3666.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
+                    <div><a href="#rank-4">KINYO <span class="model-code">CG3666</span>（跨價位參照）</a></div>
+                  </div>
+                </th>
                 <td>6 開 6 插 3 孔（3PIN），6 獨立開關</td>
                 <td>1.8m／6 呎</td>
                 <td>2.0mm2 VCTF，芯數未列</td>
@@ -275,6 +289,7 @@
         <ul class="compare-cards">
           <li>
             <a href="#rank-1">
+              <img src="../images/products/weitien-ck3662.jpg" alt="" width="36" height="36" loading="lazy" decoding="async">
               <span class="name">威電 <span class="model-code">CK3662</span></span>
               <span class="price price-with-source"><strong>NT$569</strong><span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>蝦皮直營 - 3C家電館<br>蝦皮直營，非官方店</span></span>
               <span class="specs">插座與開關　6 開 6 座 3 孔（3P），6 獨立開關，1 組加大間距<br>線長　6／9／15 尺（直營標價對應長度以商品頁為準）<br>線徑　VCTF 2.0m㎡ x 3C<br>額定　125VAC／15A／MAX 1,650W<br>過載保護（官方原詞）　過載自動斷電保護：當總用電負載超過安全範圍時自動切斷電源<br>防火（官方原詞）　阻燃防火 PC 外殼<br>BSMI 字號　未列<br>保固／產地　保固未列／產地未列</span>
@@ -283,6 +298,7 @@
           </li>
           <li>
             <a href="#rank-2">
+              <img src="../images/products/px-pec-3766w.jpg" alt="" width="36" height="36" loading="lazy" decoding="async">
               <span class="name">PX 大通 <span class="model-code">PEC-3766W</span></span>
               <span class="price price-with-source"><strong>NT$599</strong><span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>蝦皮直營 - 3C家電館<br>蝦皮直營，非官方店</span></span>
               <span class="specs">插座與開關　7 切 6 座 3 孔，6 獨立開關＋1 總開關，加大間距<br>線長　1.8m／6 尺<br>線徑　未列<br>額定　125V／15A／MAX 1,650W<br>過載保護（官方原詞）　電源總開關內建過載保護功能，超載時自動斷電<br>防火（官方原詞）　奇美PC6600防火材料…通過耐燃最高等級UL94 V-0測試<br>BSMI 字號　字號未列（官網寫通過新安規 BSMI 認證）<br>保固／產地　大通 3 年／台灣製造</span>
@@ -291,6 +307,7 @@
           </li>
           <li>
             <a href="#rank-3">
+              <img src="../images/products/powersync-tps366an9018.jpg" alt="" width="36" height="36" loading="lazy" decoding="async">
               <span class="name">群加 <span class="model-code">TPS366AN9018</span></span>
               <span class="price price-with-source"><strong>NT$659</strong><span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>群加國際旗艦店<br>品牌官方店</span></span>
               <span class="specs">插座與開關　6 開 6 插 3 孔接地，6 獨立開關<br>線長　未列<br>線徑　VCTF 2.0mm²粗電線，芯數未列<br>額定　125V／15A／1,650W<br>過載保護（官方原詞）　過載保護開關（是否自動斷電未列）<br>防火（官方原詞）　防火PC塑料<br>BSMI 字號　R41048，認證型號 S-79L<br>保固／產地　非人為因素 1 年／產地中國（委製商群加國際）</span>
@@ -299,6 +316,7 @@
           </li>
           <li>
             <a href="#rank-4">
+              <img src="../images/products/kinyo-cg3666.jpg" alt="" width="36" height="36" loading="lazy" decoding="async">
               <span class="name">KINYO <span class="model-code">CG3666</span></span>
               <span class="price price-with-source"><strong>NT$398</strong><span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>KINYO官方旗艦店_3C館<br>跨價位參照，型號待確認</span></span>
               <span class="specs">插座與開關　6 開 6 插 3 孔（3PIN），6 獨立開關<br>線長　1.8m／6 呎<br>線徑　2.0mm2 VCTF，芯數未列<br>額定　125V／15A／1,650W<br>過載保護（官方原詞）　超過額定電容量負載時，過載保護器會自動切斷電源<br>防火（官方原詞）　採用防火耐燃材質，符合CNS國家標準<br>BSMI 字號　R53951<br>保固／產地　非人為因素原廠 1 年／臺灣</span>
@@ -316,6 +334,7 @@
           </div>
           <div class="rank-content">
             <div class="rank-side">
+              <div class="product-media packshot"><img src="../images/products/weitien-ck3662.jpg" alt="威電 CK3662 官方商品照" width="900" height="900" loading="lazy" decoding="async"></div>
               <div class="price-box"><small>蝦皮商城標價／飛比顯示／2026-12-01</small><strong class="price-range">NT$569</strong><p>蝦皮直營 - 3C家電館（蝦皮直營，非官方店）</p></div>
               <div class="rank-actions"><a class="btn-shop" href="https://s.shopee.tw/8fUMCkGLHs" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：CK3662">到蝦皮看即時價格</a> <a class="btn-secondary" href="#overview">回到對照表 ↑</a></div>
             </div>
@@ -328,6 +347,7 @@
           </div>
           <div class="rank-content">
             <div class="rank-side">
+              <div class="product-media packshot"><img src="../images/products/px-pec-3766w.jpg" alt="PX 大通 PEC-3766W 官方商品照" width="900" height="900" loading="lazy" decoding="async"></div>
               <div class="price-box"><small>蝦皮商城標價／飛比顯示／2026-12-01</small><strong class="price-range">NT$599</strong><p>蝦皮直營 - 3C家電館（蝦皮直營，非官方店）</p></div>
               <div class="rank-actions"><a class="btn-shop" href="https://s.shopee.tw/8pnmP3Fhwv" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：PEC-3766W">到蝦皮看即時價格</a> <a class="btn-secondary" href="#overview">回到對照表 ↑</a></div>
             </div>
@@ -340,6 +360,7 @@
           </div>
           <div class="rank-content">
             <div class="rank-side">
+              <div class="product-media packshot"><img src="../images/products/powersync-tps366an9018.jpg" alt="群加 PowerSync TPS366AN9018 官方商品照" width="900" height="900" loading="lazy" decoding="async"></div>
               <div class="price-box"><small>蝦皮商城標價／飛比顯示／2026-12-01</small><strong class="price-range">NT$659</strong><p>群加國際旗艦店（品牌官方店）</p></div>
               <div class="rank-actions"><a class="btn-shop" href="https://s.shopee.tw/907CbMF4by" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：TPS366AN9018">到蝦皮看即時價格</a> <a class="btn-secondary" href="#overview">回到對照表 ↑</a></div>
             </div>
@@ -352,6 +373,7 @@
           </div>
           <div class="rank-content">
             <div class="rank-side">
+              <div class="product-media packshot"><img src="../images/products/kinyo-cg3666.jpg" alt="KINYO CG3666 官方商品照" width="900" height="900" loading="lazy" decoding="async"></div>
               <div class="price-box"><small>蝦皮商城標價／飛比顯示／2026-12-01</small><strong class="price-range">NT$398</strong><p>KINYO官方旗艦店_3C館（跨價位參照，型號待確認）</p></div>
               <div class="rank-actions"><a class="btn-shop" href="https://s.shopee.tw/9AQcnfERH1" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：CG3666">到蝦皮看即時價格</a> <a class="btn-secondary" href="#overview">回到對照表 ↑</a></div>
             </div>

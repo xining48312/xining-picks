@@ -86,12 +86,20 @@
     #overview .compare-table th, #overview .compare-table td { overflow-wrap: anywhere; }
     #overview .compare-table .col-product { width: 13%; }
     #quick .quick-list li { grid-template-columns: minmax(0, 1fr); }
-    #overview .compare-cards a:has(.model-code) {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "name price" "specs specs" "extra extra";
+    #overview .compare-cards a:has(.model-code):not(:has(> img)) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "name" "price" "specs" "extra";
       overflow-wrap: anywhere;
     }
-    #overview .compare-cards .btn-shop { margin-inline-start: 14px; }
+    #overview .compare-cards a:not(:has(> img)) .price-with-source {
+      max-inline-size: 100%;
+      justify-self: start;
+      text-align: start;
+    }
+    #overview .compare-cards li:not(:has(img)) .btn-shop { margin-inline-start: 14px; }
+    @media (max-width: 41.99rem) {
+      #ranking .rank-side:not(:has(> .product-media)) { grid-template-columns: minmax(0, 1fr); }
+    }
   </style>
   <meta name="twitter:image:alt" content="傍晚租屋套房小廚房檯面上，一台沒有品牌標示的不鏽鋼快煮壺放在電源底座上，電源線接到牆上插座，旁邊有一只馬克杯">
 </head>
@@ -211,7 +219,12 @@
             <thead><tr><th scope="col">型號</th><th scope="col">功率／電流估算</th><th scope="col">容量</th><th scope="col">尺寸／重量</th><th scope="col">材質</th><th scope="col">保護功能（官方原詞）</th><th scope="col">說明書</th><th scope="col">蝦皮標價</th></tr></thead>
             <tbody>
               <tr>
-                <th scope="row" class="col-product"><a href="#rank-1">奇美 <span class="model-code">KT-15SP01</span></a></th>
+                <th scope="row" class="col-product">
+                  <div class="compare-product">
+                    <img src="../images/products/chimei-kt-15sp01.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
+                    <div><a href="#rank-1">奇美 <span class="model-code">KT-15SP01</span></a></div>
+                  </div>
+                </th>
                 <td>1,200W（官網）／約 10.9A</td>
                 <td>1.5L</td>
                 <td>222×150×250 mm／1.1 kg</td>
@@ -221,7 +234,12 @@
                 <td class="price price-with-source">NT$1,188 <span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>奇美CHIMEI官方旗艦店</span><a class="btn-shop" href="https://s.shopee.tw/2BGsFJCvK7" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：KT-15SP01">到蝦皮看即時價格</a></td>
               </tr>
               <tr>
-                <th scope="row" class="col-product"><a href="#rank-2">飛利浦 <span class="model-code">HD9389/80</span></a></th>
+                <th scope="row" class="col-product">
+                  <div class="compare-product">
+                    <img src="../images/products/philips-hd9389-80.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
+                    <div><a href="#rank-2">飛利浦 <span class="model-code">HD9389/80</span></a></div>
+                  </div>
+                </th>
                 <td>1,200W（官網文案）／約 10.9A</td>
                 <td>1.5L</td>
                 <td>223×156×248 mm／重量未列</td>
@@ -231,7 +249,12 @@
                 <td class="price price-with-source">NT$1,288 <span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>Philips 飛利浦家電旗艦館</span><a class="btn-shop" href="https://s.shopee.tw/1gKbeOEpL2" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：HD9389/80">到蝦皮看即時價格</a></td>
               </tr>
               <tr>
-                <th scope="row" class="col-product"><a href="#rank-3">聲寶 <span class="model-code">KP-CB17G</span></a></th>
+                <th scope="row" class="col-product">
+                  <div class="compare-product">
+                    <img src="../images/products/sampo-kp-cb17g.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
+                    <div><a href="#rank-3">聲寶 <span class="model-code">KP-CB17G</span></a></div>
+                  </div>
+                </th>
                 <td>1,200W（官網文案）／約 10.9A</td>
                 <td>1.7L</td>
                 <td>尺寸、重量未列</td>
@@ -241,7 +264,11 @@
                 <td class="price price-with-source">NT$988 <span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>SAMPO聲寶 官方直營店</span><a class="btn-shop" href="https://s.shopee.tw/1qe1qhEC05" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：KP-CB17G">到蝦皮看即時價格</a></td>
               </tr>
               <tr>
-                <th scope="row" class="col-product"><a href="#rank-4">東芝 <span class="model-code">KT-17DRNTW</span></a></th>
+                <th scope="row" class="col-product">
+                  <div class="compare-product">
+                    <div><a href="#rank-4">東芝 <span class="model-code">KT-17DRNTW</span></a></div>
+                  </div>
+                </th>
                 <td>1,200W（官網快照／說明書）／約 10.9A</td>
                 <td>1.7L</td>
                 <td>214×160×245 mm／1.23 kg</td>
@@ -257,6 +284,7 @@
         <ul class="compare-cards">
           <li>
             <a href="#rank-1">
+              <img src="../images/products/chimei-kt-15sp01.jpg" alt="" width="36" height="36" loading="lazy" decoding="async">
               <span class="name">奇美 <span class="model-code">KT-15SP01</span></span>
               <span class="price price-with-source">NT$1,188 <span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>奇美CHIMEI官方旗艦店</span></span>
               <span class="specs">功率／電流估算　1,200W（官網）／約 10.9A<br>容量　1.5L<br>尺寸／重量　222×150×250 mm／1.1 kg<br>材質　304 不鏽鋼內膽、雙層防燙<br>保護功能（官方原詞）　官網列「Strix 溫控器」「多重安全防護：壺底及底座防火設計」。斷電與防乾燒未列。<br>說明書　未查到</span>
@@ -265,6 +293,7 @@
           </li>
           <li>
             <a href="#rank-2">
+              <img src="../images/products/philips-hd9389-80.jpg" alt="" width="36" height="36" loading="lazy" decoding="async">
               <span class="name">飛利浦 <span class="model-code">HD9389/80</span></span>
               <span class="price price-with-source">NT$1,288 <span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>Philips 飛利浦家電旗艦館</span></span>
               <span class="specs">功率／電流估算　1,200W（官網文案）／約 10.9A<br>容量　1.5L<br>尺寸／重量　223×156×248 mm／重量未列<br>材質　外塑內鋼、304 不鏽鋼<br>保護功能（官方原詞）　官網列「優質精準溫控」。斷電與乾燒保護未列。<br>說明書　未查到</span>
@@ -273,6 +302,7 @@
           </li>
           <li>
             <a href="#rank-3">
+              <img src="../images/products/sampo-kp-cb17g.jpg" alt="" width="36" height="36" loading="lazy" decoding="async">
               <span class="name">聲寶 <span class="model-code">KP-CB17G</span></span>
               <span class="price price-with-source">NT$988 <span class="price-source">蝦皮商城標價／飛比顯示／2026-12-01<br>SAMPO聲寶 官方直營店</span></span>
               <span class="specs">功率／電流估算　1,200W（官網文案）／約 10.9A<br>容量　1.7L<br>尺寸／重量　尺寸、重量未列<br>材質　高硼矽玻璃、接觸面 304 不鏽鋼<br>保護功能（官方原詞）　官網列「沸騰自動斷電、防空燒保護、溫度保險絲」，另列「STRIX 溫控器」。<br>說明書　未查到</span>
@@ -299,6 +329,7 @@
           </div>
           <div class="rank-content">
             <div class="rank-side">
+              <div class="product-media packshot"><img src="../images/products/chimei-kt-15sp01.jpg" alt="奇美 CHIMEI KT-15SP01 官方商品照" width="900" height="900" loading="lazy" decoding="async"></div>
               <div class="price-box"><small>蝦皮商城標價／飛比顯示／2026-12-01</small><strong class="price-range">NT$1,188</strong><p>奇美CHIMEI官方旗艦店</p></div>
               <div class="rank-actions"><a class="btn-shop" href="https://s.shopee.tw/2BGsFJCvK7" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：KT-15SP01">到蝦皮看即時價格</a> <a class="btn-secondary" href="#overview">回到對照表 ↑</a></div>
             </div>
@@ -311,6 +342,7 @@
           </div>
           <div class="rank-content">
             <div class="rank-side">
+              <div class="product-media packshot"><img src="../images/products/philips-hd9389-80.jpg" alt="飛利浦 Philips HD9389/80 官方商品照" width="900" height="900" loading="lazy" decoding="async"></div>
               <div class="price-box"><small>蝦皮商城標價／飛比顯示／2026-12-01</small><strong class="price-range">NT$1,288</strong><p>Philips 飛利浦家電旗艦館</p></div>
               <div class="rank-actions"><a class="btn-shop" href="https://s.shopee.tw/1gKbeOEpL2" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：HD9389/80">到蝦皮看即時價格</a> <a class="btn-secondary" href="#overview">回到對照表 ↑</a></div>
             </div>
@@ -323,6 +355,7 @@
           </div>
           <div class="rank-content">
             <div class="rank-side">
+              <div class="product-media packshot"><img src="../images/products/sampo-kp-cb17g.jpg" alt="聲寶 SAMPO KP-CB17G 官方商品照" width="900" height="900" loading="lazy" decoding="async"></div>
               <div class="price-box"><small>蝦皮商城標價／飛比顯示／2026-12-01</small><strong class="price-range">NT$988</strong><p>SAMPO聲寶 官方直營店</p></div>
               <div class="rank-actions"><a class="btn-shop" href="https://s.shopee.tw/1qe1qhEC05" rel="sponsored nofollow noopener" target="_blank" aria-label="到蝦皮看即時價格：KP-CB17G">到蝦皮看即時價格</a> <a class="btn-secondary" href="#overview">回到對照表 ↑</a></div>
             </div>

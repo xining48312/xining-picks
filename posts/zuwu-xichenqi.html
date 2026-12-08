@@ -82,8 +82,8 @@
     #quick .quick-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #overview .compare-table { min-width: 52rem; }
     #overview .compare-cards a:has(.model-code) {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "name" "price" "specs" "extra";
+      grid-template-columns: 36px minmax(0, 1fr);
+      grid-template-areas: "img name" "img price" "img specs" "img extra";
     }
     #overview .compare-cards .price-with-source {
       max-inline-size: 100%;
@@ -93,7 +93,6 @@
     #overview .compare-cards .btn-shop { margin-inline-start: 14px; }
     @media (max-width: 41.99rem) {
       #overview .compare-wrap { display: none; }
-      #ranking .rank-side { grid-template-columns: minmax(0, 1fr); }
     }
   </style>
 </head>
@@ -264,7 +263,10 @@
             <tbody>
               <tr>
                 <th scope="row" class="col-product">
-                  <div class="compare-product"><div><span class="brand">小米</span><a href="#rank-1">米家無線吸塵器 4 <span class="model-code">F203</span></a></div></div>
+                  <div class="compare-product">
+                    <img src="../images/products/xiaomi-f203.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
+                    <div><span class="brand">小米</span><a href="#rank-1">米家無線吸塵器 4 <span class="model-code">F203</span></a></div>
+                  </div>
                 </th>
                 <td>充電座壁掛架。官方 FAQ 安裝步驟要鑽牆；台灣官網查無官方落地架，未列直接接電源供應器充電。</td>
                 <td>顯塵刷桿：經濟約 55／自動約 17–32／高功率約 12 分鐘</td>
@@ -273,7 +275,10 @@
               </tr>
               <tr>
                 <th scope="row" class="col-product">
-                  <div class="compare-product"><div><span class="brand">小米</span><a href="#rank-2">米家無線吸塵器 4 Pro <span class="model-code">F204</span></a></div></div>
+                  <div class="compare-product">
+                    <img src="../images/products/xiaomi-f204.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
+                    <div><span class="brand">小米</span><a href="#rank-2">米家無線吸塵器 4 Pro <span class="model-code">F204</span></a></div>
+                  </div>
                 </th>
                 <td>充電座壁掛架。官方 FAQ 安裝步驟要鑽牆；台灣官網查無官方落地架，未列直接接電源供應器充電。</td>
                 <td>顯塵刷桿：經濟約 60／智慧約 23–43／高功率約 12 分鐘</td>
@@ -282,7 +287,10 @@
               </tr>
               <tr>
                 <th scope="row" class="col-product">
-                  <div class="compare-product"><div><span class="brand">伊萊克斯</span><a href="#rank-3">500 輕量無線吸塵器 <span class="model-code">EFP52212DG</span></a><span class="tag">幻羽灰</span></div></div>
+                  <div class="compare-product">
+                    <img src="../images/products/electrolux-efp52212dg.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
+                    <div><span class="brand">伊萊克斯</span><a href="#rank-3">500 輕量無線吸塵器 <span class="model-code">EFP52212DG</span></a><span class="tag">幻羽灰</span></div>
+                  </div>
                 </th>
                 <td>隨附精巧充電收納座，官網寫約 A4 尺寸，可放主機與配件。</td>
                 <td>接地板電動吸頭，低速 50 分鐘（IEC 62885-4 內部測試）；高速未列</td>
@@ -291,7 +299,10 @@
               </tr>
               <tr>
                 <th scope="row" class="col-product">
-                  <div class="compare-product"><div><span class="brand">伊萊克斯</span><a href="#rank-4">極適家居 300 無線吸塵器 <span class="model-code">EFP31212</span></a><span class="tag">冰晶白</span></div></div>
+                  <div class="compare-product">
+                    <img src="../images/products/electrolux-efp31212.jpg" alt="" width="40" height="40" loading="lazy" decoding="async">
+                    <div><span class="brand">伊萊克斯</span><a href="#rank-4">極適家居 300 無線吸塵器 <span class="model-code">EFP31212</span></a><span class="tag">冰晶白</span></div>
+                  </div>
                 </th>
                 <td>附壁掛架及螺絲組，未列隨附落地收納座；說明書列出可拆下電池單獨充電。</td>
                 <td>未列</td>
@@ -305,6 +316,7 @@
         <ul class="compare-cards">
           <li>
             <a href="#rank-1">
+              <img src="../images/products/xiaomi-f203.jpg" alt="" width="36" height="36" loading="lazy" decoding="async">
               <span class="name">小米 米家無線吸塵器 4 <span class="model-code">F203</span></span>
               <span class="price price-with-source"><strong>NT$5,999</strong><span class="price-source">台灣官網（2026-12-07 查詢）</span></span>
               <span class="specs"><strong>充電收納</strong> 充電座壁掛架。官方 FAQ 安裝步驟要鑽牆；台灣官網查無官方落地架，未列直接接電源供應器充電。<br><strong>地板刷頭續航</strong> 顯塵刷桿：經濟約 55／自動約 17–32／高功率約 12 分鐘</span>
@@ -314,6 +326,7 @@
           </li>
           <li>
             <a href="#rank-2">
+              <img src="../images/products/xiaomi-f204.jpg" alt="" width="36" height="36" loading="lazy" decoding="async">
               <span class="name">小米 米家無線吸塵器 4 Pro <span class="model-code">F204</span></span>
               <span class="price price-with-source"><strong>NT$6,999</strong><span class="price-source">（同頁標示銷售價格 NT$7,999）<br>台灣官網（2026-12-07 查詢）</span></span>
               <span class="specs"><strong>充電收納</strong> 充電座壁掛架。官方 FAQ 安裝步驟要鑽牆；台灣官網查無官方落地架，未列直接接電源供應器充電。<br><strong>地板刷頭續航</strong> 顯塵刷桿：經濟約 60／智慧約 23–43／高功率約 12 分鐘</span>
@@ -323,6 +336,7 @@
           </li>
           <li>
             <a href="#rank-3">
+              <img src="../images/products/electrolux-efp52212dg.jpg" alt="" width="36" height="36" loading="lazy" decoding="async">
               <span class="name">伊萊克斯 500 輕量無線吸塵器 <span class="model-code">EFP52212DG</span>（幻羽灰）</span>
               <span class="price price-with-source"><strong>NT$5,690</strong><span class="price-source">（同頁標示 NT$6,990）<br>台灣官網（2026-12-07 查詢）</span></span>
               <span class="specs"><strong>充電收納</strong> 隨附精巧充電收納座，官網寫約 A4 尺寸，可放主機與配件。<br><strong>地板刷頭續航</strong> 接地板電動吸頭，低速 50 分鐘（IEC 62885-4 內部測試）；高速未列</span>
@@ -332,6 +346,7 @@
           </li>
           <li>
             <a href="#rank-4">
+              <img src="../images/products/electrolux-efp31212.jpg" alt="" width="36" height="36" loading="lazy" decoding="async">
               <span class="name">伊萊克斯 極適家居 300 無線吸塵器 <span class="model-code">EFP31212</span>（冰晶白）</span>
               <span class="price price-with-source"><strong>NT$5,600</strong><span class="price-source">（未標折扣）<br>台灣官網（2026-12-07 查詢）</span></span>
               <span class="specs"><strong>充電收納</strong> 附壁掛架及螺絲組，未列隨附落地收納座；說明書列出可拆下電池單獨充電。<br><strong>地板刷頭續航</strong> 未列</span>
@@ -351,6 +366,7 @@
           </header>
           <div class="rank-content">
             <div class="rank-side">
+              <div class="product-media packshot"><img src="../images/products/xiaomi-f203.jpg" alt="小米 Xiaomi 米家無線吸塵器 4 F203 官方商品照" width="900" height="900" loading="lazy" decoding="async"></div>
               <div class="price-box"><small>品牌台灣官網價</small><strong>NT$5,999</strong><small class="price-date">2026-12-07 查詢</small></div>
             </div>
             <div>
@@ -385,6 +401,7 @@
           </header>
           <div class="rank-content">
             <div class="rank-side">
+              <div class="product-media packshot"><img src="../images/products/xiaomi-f204.jpg" alt="小米 Xiaomi 米家無線吸塵器 4 Pro F204 官方商品照" width="900" height="900" loading="lazy" decoding="async"></div>
               <div class="price-box"><small>品牌台灣官網價</small><strong>NT$6,999</strong><p>同頁標示銷售價格 NT$7,999</p><small class="price-date">2026-12-07 查詢</small></div>
             </div>
             <div>
@@ -420,6 +437,7 @@
           </header>
           <div class="rank-content">
             <div class="rank-side">
+              <div class="product-media packshot"><img src="../images/products/electrolux-efp52212dg.jpg" alt="伊萊克斯 Electrolux 500 輕量無線吸塵器 EFP52212DG 官方商品照" width="900" height="900" loading="lazy" decoding="async"></div>
               <div class="price-box"><small>品牌台灣官網價</small><strong>NT$5,690</strong><p>同頁標示 NT$6,990</p><small class="price-date">2026-12-07 查詢</small></div>
             </div>
             <div>
@@ -455,6 +473,7 @@
           </header>
           <div class="rank-content">
             <div class="rank-side">
+              <div class="product-media packshot"><img src="../images/products/electrolux-efp31212.jpg" alt="伊萊克斯 Electrolux 極適家居 300 無線吸塵器 EFP31212 官方商品照" width="900" height="900" loading="lazy" decoding="async"></div>
               <div class="price-box"><small>品牌台灣官網價</small><strong>NT$5,600</strong><p>未標折扣</p><small class="price-date">2026-12-07 查詢</small></div>
             </div>
             <div>
