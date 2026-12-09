@@ -94,7 +94,7 @@ class SiteTestCase(unittest.TestCase):
     """A one-post site in a temporary directory."""
 
     def setUp(self):
-        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
         self.enterContext(patch.object(precheck, "ROOT", self.root))
         self.article = f"""<!doctype html>
 <meta property="article:published_time" content="{PUBLISHED}">
